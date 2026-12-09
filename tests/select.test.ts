@@ -111,6 +111,15 @@ test('BLOB literal conversion returns Uint8Array', async () => {
   expect(r.rows[0]['b']).toEqual(new Uint8Array([0xaa, 0xbb, 0xcc]))
 })
 
+test('BLOB bytes are never read as BIT', async () => {
+  const kysely = await setupDb()
+
+  const r = await kysely.executeQuery<Record<string, unknown>>(
+    CompiledQuery.raw("SELECT '\\x15\\x00'::BLOB AS b;"),
+  )
+  expect(r.rows[0]['b']).toEqual(new Uint8Array([0x15, 0x00]))
+})
+
 test('BLOB leading zero bytes preserved', async () => {
   const kysely = await setupDb()
 
