@@ -1,4 +1,4 @@
-import { DefaultQueryCompiler, type TableNode } from 'kysely'
+import { DefaultQueryCompiler, type OrActionNode, type TableNode } from 'kysely'
 
 const ID_WRAP_REGEX = /"/g
 
@@ -62,6 +62,11 @@ export class DuckDbQueryCompiler extends DefaultQueryCompiler {
    * bigint is written into the SQL. CAST(... AS type) keeps it one typed
    * operand: a bare `-5` after `n-` would start a `--` comment.
    */
+  /** DuckDB writes INSERT OR IGNORE and INSERT OR REPLACE, as SQLite does. */
+  protected override visitOrAction(node: OrActionNode): void {
+    this.append(`or ${node.action}`)
+  }
+
   protected override appendValue(value: unknown): void {
     if (typeof value === 'bigint') {
       this.append(`CAST(${value} AS ${integerTypeFor(value)})`)
