@@ -27,15 +27,8 @@ const decimalToJs = (words: Uint32Array, scale: number): bigint | number => {
   return Number(`${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`)
 }
 
-const MICROS_PER_UNIT: Record<arrow.TimeUnit, number> = {
-  [arrow.TimeUnit.SECOND]: 1_000_000,
-  [arrow.TimeUnit.MILLISECOND]: 1_000,
-  [arrow.TimeUnit.MICROSECOND]: 1,
-  [arrow.TimeUnit.NANOSECOND]: 0.001,
-}
-
-const timeToString = (value: number | bigint, unit: arrow.TimeUnit): string => {
-  const micros = Math.round(Number(value) * MICROS_PER_UNIT[unit])
+/** DuckDB sends TIME as microseconds since midnight. */
+const timeToString = (micros: number): string => {
   const pad = (n: number, width = 2) => String(n).padStart(width, '0')
   const hours = Math.floor(micros / 3_600_000_000)
   const minutes = Math.floor(micros / 60_000_000) % 60
@@ -227,7 +220,7 @@ class DuckDBConnection implements DatabaseConnection {
         return decimalToJs(value as Uint32Array, (type as arrow.Decimal).scale)
 
       case arrow.Type.Time:
-        return timeToString(value, (type as arrow.Time).unit)
+        return timeToString(Number(value))
 
       case arrow.Type.Date:
       case arrow.Type.DateDay: {

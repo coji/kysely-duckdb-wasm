@@ -1,4 +1,4 @@
-import { CompiledQuery } from 'kysely'
+import { CompiledQuery, sql } from 'kysely'
 import { expect, expectTypeOf, test } from 'vitest'
 import type { DuckDBWasmDataTypes } from '../src'
 import { setupDb } from './test_common'
@@ -98,4 +98,14 @@ test('bigint parameters write and filter BIGINT and HUGEINT columns', async () =
     streamed.push(row)
   }
   expect(streamed).toEqual([{ b: 9007199254740993n }])
+})
+
+test('a bigint parameter is an integer inside expressions', async () => {
+  const kysely = await setupDb()
+
+  const r = await sql<{ sum: bigint; type: string }>`SELECT
+    ${9007199254740993n} + 1 AS sum, typeof(${9007199254740993n}) AS type`.execute(
+    kysely,
+  )
+  expect(r.rows).toEqual([{ sum: 9007199254740994n, type: 'BIGINT' }])
 })

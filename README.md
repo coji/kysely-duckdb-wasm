@@ -93,6 +93,9 @@ export interface Database {
     timestamp1: DuckDBWasmDataTypes["TIMESTAMP"];
     timestamptz1: DuckDBWasmDataTypes["TIMESTAMPTZ"];
     interval1: DuckDBWasmDataTypes["INTERVAL"];
+    bigint1: DuckDBWasmDataTypes["BIGINT"]; // bigint. HUGEINT and UBIGINT are bigint too.
+    decimal1: DuckDBWasmDataTypes["DECIMAL"]; // number, or bigint when the scale is 0
+    time1: DuckDBWasmDataTypes["TIME"]; // string such as '12:34:56.789'
   };
 }
 
@@ -117,6 +120,9 @@ await kysely
     timestamp1: datatypes.timestamp(new Date()),
     timestamptz1: datatypes.timestamptz(new Date().toISOString().slice(0, -1) + '+03:00'),
     interval1: sql`INTERVAL 1 YEAR`,
+    bigint1: 9007199254740993n, // a bigint value is written as an integer literal
+    decimal1: 12.5,
+    time1: '12:34:56.789',
   }])
   .execute();
 ```

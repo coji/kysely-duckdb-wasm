@@ -12,8 +12,7 @@ The package exports `datatypes` helpers that build DuckDB literals Kysely has no
 - `dt-blob-not-bit` reads a blob whose bytes contain `010101` back as bytes.
 - `dt-date` writes `date(Date)` and reads back a UTC-midnight `Date`.
 - `dt-timestamp` writes `timestamp(...)` and `timestamptz(...)` and reads back `Date`s, with the offset converted to UTC.
-
-- `dt-numeric-time` reads BIGINT and HUGEINT as exact `bigint`, DECIMAL with a scale as `number` and without one as `bigint`, and TIME as DuckDB's text form.
+- `dt-numeric-time` reads BIGINT and HUGEINT as exact `bigint`, DECIMAL with a scale as `number` and without one as `bigint`, and TIME as DuckDB's text form. A bigint value passed as a parameter works in writes, filters and arithmetic.
 
 ## How to get to it (user POV)
 
@@ -31,7 +30,7 @@ Preconditions:
 - **Insert.** Run `verify.mjs drive --run-id <id> datatypes`. The check `insert with every helper stores one row` reads `"1n"`.
 - **Read back.** The same run. One check per helper compares the read value, for example `Uint8Array[0,170,255]` for the blob and `Date(2024-02-29T03:34:56.789Z)` for the `+09:00` timestamptz.
 - **Filter on a struct field.** The same run. The check `a struct field works in where` returns id 1.
-- **Proof.** `verify-artifacts/<id>/datatypes/result.json` has `status: pass` and 14 checks.
+- **Proof.** `verify-artifacts/<id>/datatypes/result.json` has `status: pass` and 15 checks.
 
 ## Gotchas
 

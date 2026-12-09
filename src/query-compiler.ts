@@ -46,6 +46,18 @@ export class DuckDbQueryCompiler extends DefaultQueryCompiler {
     super()
     this.#configs = configs
   }
+  /**
+   * duckdb-wasm sends parameters as JSON, which cannot hold a bigint. A bigint
+   * prints as digits and an optional minus sign, so it is safe to inline as an
+   * integer literal that DuckDB types as BIGINT or HUGEINT.
+   */
+  protected override appendValue(value: unknown): void {
+    if (typeof value === 'bigint') {
+      this.append(value.toString())
+      return
+    }
+    super.appendValue(value)
+  }
 
   protected override getCurrentParameterPlaceholder() {
     return '?'

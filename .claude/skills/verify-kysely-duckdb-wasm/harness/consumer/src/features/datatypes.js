@@ -106,6 +106,17 @@ export async function run({ createDb, check }) {
       },
     ],
   )
+  await sql`CREATE TABLE counters (n BIGINT)`.execute(db)
+  await db.insertInto('counters').values({ n: 9007199254740993n }).execute()
+  check(
+    'a bigint parameter writes, filters and adds as an integer',
+    await db
+      .selectFrom('counters')
+      .select(sql`n + ${1n}`.as('next'))
+      .where('n', '=', 9007199254740993n)
+      .execute(),
+    [{ next: 9007199254740994n }],
+  )
   check(
     'a struct field works in where',
     await db
