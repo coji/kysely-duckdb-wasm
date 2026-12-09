@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-app="kdw-verify">
+  <head>
+    <meta charset="utf-8" />
+    <title>kysely-duckdb-wasm verify</title>
+    <style>
+      body {
+        font:
+          14px system-ui,
+          sans-serif;
+        margin: 24px;
+      }
+      td,
+      th {
+        border: 1px solid #ccc;
+        padding: 4px 8px;
+        vertical-align: top;
+      }
+      .ok {
+        color: #116611;
+      }
+      .ng {
+        color: #aa1111;
+        font-weight: bold;
+      }
+      pre {
+        white-space: pre-wrap;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>kysely-duckdb-wasm verify</h1>
+    <p id="meta">loading</p>
+    <table id="checks"></table>
+    <pre id="result"></pre>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
