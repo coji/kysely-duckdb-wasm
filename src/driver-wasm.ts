@@ -1,8 +1,8 @@
 import type * as duckdb from '@duckdb/duckdb-wasm'
-import * as arrow from 'apache-arrow'
+import type * as arrow from 'apache-arrow'
 import type { DatabaseConnection, Driver, QueryResult } from 'kysely'
 import { CompiledQuery } from 'kysely'
-import { readIntervalColumn } from './interval-reader'
+import { readRows } from './column-reader'
 
 export interface DuckDbWasmDriverConfig {
   database: (() => Promise<duckdb.AsyncDuckDB>) | duckdb.AsyncDuckDB
@@ -28,34 +28,6 @@ const assertNoBigintParameter = (parameters: readonly unknown[]): void => {
       'A bigint parameter cannot be sent to DuckDB Wasm. Pass each bigint as its own value through the query builder or sql`` (for a list use datatypes.list() or sql.join()), or pass it to CompiledQuery.raw as a string.',
     )
   }
-}
-
-/**
- * Arrow hands a DECIMAL as little-endian 32-bit words of a two's complement
- * integer. Scale 0 (HUGEINT arrives as DECIMAL(38, 0)) stays exact as bigint.
- */
-const decimalToJs = (words: Uint32Array, scale: number): bigint | number => {
-  let n = 0n
-  for (let i = words.length - 1; i >= 0; i--) {
-    n = (n << 32n) | BigInt(words[i])
-  }
-  const bits = BigInt(words.length * 32)
-  if (n >> (bits - 1n)) n -= 1n << bits
-  if (scale === 0) return n
-  const sign = n < 0n ? '-' : ''
-  const digits = (n < 0n ? -n : n).toString().padStart(scale + 1, '0')
-  return Number(`${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`)
-}
-
-/** DuckDB sends TIME as microseconds since midnight. */
-const timeToString = (micros: number): string => {
-  const pad = (n: number, width = 2) => String(n).padStart(width, '0')
-  const hours = Math.floor(micros / 3_600_000_000)
-  const minutes = Math.floor(micros / 60_000_000) % 60
-  const seconds = Math.floor(micros / 1_000_000) % 60
-  const fraction = micros % 1_000_000
-  const hms = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
-  return fraction === 0 ? hms : `${hms}.${pad(fraction, 6).replace(/0+$/, '')}`
 }
 
 export class DuckDbWasmDriver implements Driver {
@@ -174,27 +146,17 @@ class DuckDBConnection implements DatabaseConnection {
     result: arrow.Table | arrow.RecordBatch,
   ): QueryResult<O> {
     const fields = result.schema.fields
-    const fieldCount = fields.length
-    const rowsArray =
-      typeof (result as any).toArray === 'function'
-        ? (result as any).toArray()
-        : []
 
     // Detect DML without RETURNING: single count-like column
-    if (fieldCount === 1 && rowsArray.length >= 1) {
-      const firstField = fields[0]
-      const colName = firstField ? firstField.name : undefined
+    if (fields.length === 1 && result.numRows >= 1) {
+      const colName = fields[0].name
       if (
         colName === 'Count' ||
         colName === 'count' ||
         colName === 'changes' ||
         colName === 'rows_affected'
       ) {
-        const firstRow =
-          typeof (result as any).get === 'function'
-            ? (result as any).get(0)
-            : rowsArray[0]
-        const v = firstRow && colName ? firstRow[colName] : undefined
+        const v = (result.get(0) as Record<string, unknown> | null)?.[colName]
         const out: QueryResult<O> = { rows: [] as O[] } as any
         if (typeof v === 'number') (out as any).numAffectedRows = BigInt(v)
         else if (typeof v === 'bigint') (out as any).numAffectedRows = v
@@ -203,208 +165,7 @@ class DuckDBConnection implements DatabaseConnection {
     }
 
     // Otherwise, treat as row-producing result (SELECT or DML ... RETURNING)
-    const intervalColumns = fields.map((_, i) =>
-      readIntervalColumn(result, i, (value, field) =>
-        this.convertArrowValue(value, field),
-      ),
-    )
-    const rows = rowsArray.map((row: any, rowIndex: number) => {
-      const plainObject: any = {}
-      for (let i = 0; i < fields.length; i++) {
-        const field = fields[i]
-        const key = field.name
-        const intervalColumn = intervalColumns[i]
-        plainObject[key] = intervalColumn
-          ? intervalColumn[rowIndex]
-          : this.convertArrowValue(row[key], field)
-      }
-      return plainObject
-    })
-    return { rows: rows as O[] }
-  }
-
-  private convertArrowValue(value: any, field: arrow.Field): any {
-    if (value == null) {
-      return value
-    }
-
-    const type = field.type
-
-    // Handle different DuckDB/Arrow data types based on both Arrow type and DuckDB metadata
-    switch (type.typeId) {
-      case arrow.Type.Map: {
-        const [keyField, valueField] = (type as arrow.Map_).children[0].type
-          .children
-        return Array.from(
-          value as Iterable<[unknown, unknown]>,
-          ([key, entryValue]) => ({
-            key: this.convertArrowValue(key, keyField),
-            value: this.convertArrowValue(entryValue, valueField),
-          }),
-        )
-      }
-
-      case arrow.Type.Decimal:
-        return decimalToJs(value as Uint32Array, (type as arrow.Decimal).scale)
-
-      case arrow.Type.Time:
-        return timeToString(Number(value))
-
-      case arrow.Type.Date:
-      case arrow.Type.DateDay: {
-        return this.toDateFromValue(value)
-      }
-
-      case arrow.Type.DateMillisecond: {
-        return this.toDateFromValue(value)
-      }
-
-      case arrow.Type.Timestamp: {
-        if (value instanceof Date) return value
-        if (typeof value === 'string') {
-          // Normalize to ISO string. If no timezone provided, assume UTC.
-          if (/Z|[+-]\d{2}:?\d{2}$/.test(value)) {
-            // Has timezone info
-            return new Date(value.replace(' ', 'T'))
-          }
-          const iso = `${value.replace(' ', 'T')}Z`
-          return new Date(iso)
-        }
-        if (typeof value === 'number' || typeof value === 'bigint') {
-          // Treat as milliseconds since epoch (DuckDB WASM Arrow tends to use ms)
-          return new Date(Number(value))
-        }
-        break
-      }
-
-      case arrow.Type.Struct:
-        if (value && typeof value === 'object') {
-          const structType = type as arrow.Struct
-          const result: any = {}
-          if (Array.isArray(value)) {
-            // If value is an array, map to struct field names
-            structType.children.forEach((childField, index) => {
-              if (index < value.length) {
-                result[childField.name] = this.convertArrowValue(
-                  value[index],
-                  childField,
-                )
-              }
-            })
-          } else {
-            // If value has properties, use them directly
-            for (const [key, val] of Object.entries(value)) {
-              const childField = structType.children.find((f) => f.name === key)
-              if (childField) {
-                result[key] = this.convertArrowValue(val, childField)
-              } else {
-                result[key] = val
-              }
-            }
-          }
-          return result
-        }
-        break
-
-      case arrow.Type.List:
-      case arrow.Type.FixedSizeList:
-        if (value?.[Symbol.iterator]) {
-          const child = type.children[0]
-          return Array.from(value as Iterable<unknown>, (v) =>
-            this.convertArrowValue(v, child),
-          )
-        }
-        break
-
-      case arrow.Type.Binary:
-      case arrow.Type.LargeBinary:
-      case arrow.Type.FixedSizeBinary:
-        if (ArrayBuffer.isView(value)) {
-          return new Uint8Array(
-            value.buffer.slice(
-              value.byteOffset,
-              value.byteOffset + value.byteLength,
-            ),
-          )
-        }
-        break
-    }
-
-    // Fallback to generic conversion
-    if (value && typeof value === 'object') {
-      // Handle TypedArrays
-      if (ArrayBuffer.isView(value)) {
-        return Array.from(value as any)
-      }
-
-      // Handle Arrow Vector types
-      if (value.toArray && typeof value.toArray === 'function') {
-        const result = value.toArray()
-        if (ArrayBuffer.isView(result)) {
-          return Array.from(result as any)
-        }
-        return result
-      }
-
-      // Handle other object types
-      if (value.valueOf && typeof value.valueOf === 'function') {
-        return value.valueOf()
-      }
-      if (value.toJSON && typeof value.toJSON === 'function') {
-        return value.toJSON()
-      }
-    }
-
-    return value
-  }
-
-  private toDateFromValue(value: any): any {
-    if (value instanceof Date) return value
-
-    if (typeof value === 'number' || typeof value === 'bigint') {
-      const num = Number(value)
-      if (Number.isNaN(num)) return new Date(NaN)
-      // Heuristic: small numbers are likely days since epoch, large are ms
-      if (Math.abs(num) < 1e7) {
-        return new Date(num * 86400000)
-      }
-      return new Date(num)
-    }
-
-    if (typeof value === 'string') {
-      // Accept YYYY-MM-DD or YYYY-MM-DD[ T]HH:mm:ss(.fraction)
-      const m = value.match(
-        /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?)?$/,
-      )
-      if (m) {
-        const y = parseInt(m[1], 10)
-        const mo = parseInt(m[2], 10) - 1
-        const d = parseInt(m[3], 10)
-        const hh = m[4] ? parseInt(m[4], 10) : 0
-        const mm = m[5] ? parseInt(m[5], 10) : 0
-        const ss = m[6] ? parseInt(m[6], 10) : 0
-        let ms = 0
-        if (m[7]) {
-          // Fraction can be up to microseconds; truncate to milliseconds
-          const frac = `${m[7]}000`.slice(0, 3) // pad to 3 and slice
-          ms = parseInt(frac, 10)
-        }
-        return new Date(Date.UTC(y, mo, d, hh, mm, ss, ms))
-      }
-      const parsed = new Date(value)
-      if (!Number.isNaN(parsed.getTime())) return parsed
-      return new Date(NaN)
-    }
-
-    if (value && ArrayBuffer.isView(value) && (value as any).length === 1) {
-      const num = Number((value as any)[0])
-      if (!Number.isNaN(num)) {
-        if (Math.abs(num) < 1e7) return new Date(num * 86400000)
-        return new Date(num)
-      }
-    }
-
-    return value
+    return { rows: readRows<O>(result) }
   }
 
   async disconnect(): Promise<void> {

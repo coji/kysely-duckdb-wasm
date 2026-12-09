@@ -162,6 +162,6 @@ The driver implementation in `src/driver-wasm.ts` handles:
 
 - Connection lifecycle
 - Query execution
-- Result transformation from Arrow format
+- Result transformation, where `src/column-reader.ts` turns each Arrow column into JS values
 
 When modifying driver behavior, ensure compatibility with both browser and Node.js environments.

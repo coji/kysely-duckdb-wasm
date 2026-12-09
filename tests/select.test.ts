@@ -215,3 +215,64 @@ test('LIST elements convert like top-level values', async () => {
   expect(row['st_list']).toEqual({ l: [new Date(Date.UTC(2024, 0, 2))] })
   expect(row['fixed']).toEqual([new Date(Date.UTC(2024, 0, 2)), null])
 })
+
+const nestedColumns = {
+  numbers: '[1, 2]',
+  fixed: '[1, 2]::INTEGER[2]',
+  pos: "{'x': 1}",
+  attrs: "MAP {'k': 1}",
+  picked: 'union_value(n := 1)',
+  span: 'INTERVAL 1 DAY',
+  structs: "[{'a': INTERVAL 1 DAY}]",
+  n: '1',
+}
+const nestedSelect = Object.entries(nestedColumns)
+  .map(([name, expression]) => `${expression} AS ${name}`)
+  .join(', ')
+
+test('a result with no rows reads as no rows for a column of any type', async () => {
+  const kysely = await setupDb()
+
+  const r = await kysely.executeQuery<Record<string, unknown>>(
+    CompiledQuery.raw(`SELECT ${nestedSelect} WHERE false`),
+  )
+  expect(r.rows).toEqual([])
+
+  const streamed: Record<string, unknown>[] = []
+  for await (const row of kysely
+    .selectFrom(
+      sql<
+        Record<string, unknown>
+      >`(SELECT ${sql.raw(nestedSelect)} WHERE false)`.as('t'),
+    )
+    .selectAll()
+    .stream()) {
+    streamed.push(row)
+  }
+  expect(streamed).toEqual([])
+})
+
+test('a STRUCT whose fields repeat a name cannot be read as an object', async () => {
+  const kysely = await setupDb()
+
+  await expect(
+    kysely.executeQuery(CompiledQuery.raw('SELECT row(1, 2) AS r')),
+  ).rejects.toThrow(TypeError)
+  await expect(
+    kysely.executeQuery(CompiledQuery.raw('SELECT [row(1, 2)] AS r')),
+  ).rejects.toThrow(TypeError)
+
+  const r = await kysely.executeQuery<Record<string, unknown>>(
+    CompiledQuery.raw('SELECT CASE WHEN false THEN row(1, 2) END AS r'),
+  )
+  expect(r.rows).toEqual([{ r: null }])
+})
+
+test('a repeated column name keeps the first column of that name', async () => {
+  const kysely = await setupDb()
+
+  const r = await kysely.executeQuery<Record<string, unknown>>(
+    CompiledQuery.raw("SELECT 1 AS a, DATE '2024-01-02' AS a, 3 AS b"),
+  )
+  expect(r.rows).toEqual([{ a: 1, b: 3 }])
+})
