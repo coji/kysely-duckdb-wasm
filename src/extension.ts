@@ -3,7 +3,8 @@ import { Kysely, sql } from 'kysely'
 
 const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-type CompiledQuerySchema<T> =
+/** Row type produced by a select query builder. */
+export type CompiledQuerySchema<T> =
   T extends SelectQueryBuilder<any, any, infer O> ? Simplify<O> : never
 
 /**

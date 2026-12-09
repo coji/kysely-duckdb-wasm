@@ -21,7 +21,7 @@
     "lint": "biome lint .",
     "lint:fix": "biome lint . --write",
     "typecheck": "tsc --noEmit",
-    "docs": "typedoc src/index.ts",
+    "docs": "typedoc",
     "validate": "pnpm run format && pnpm run lint && pnpm run typecheck && pnpm run test:run && pnpm run build && pnpm run docs"
   },
   "keywords": [

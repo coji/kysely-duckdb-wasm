@@ -1,0 +1,27 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["src/index.ts"],
+  "externalSymbolLinkMappings": {
+    "kysely": {
+      "Kysely": "https://kysely-org.github.io/kysely-apidoc/classes/Kysely.html",
+      "KyselyConfig": "https://kysely-org.github.io/kysely-apidoc/interfaces/KyselyConfig.html",
+      "SelectQueryBuilder": "https://kysely-org.github.io/kysely-apidoc/interfaces/SelectQueryBuilder.html",
+      "*": "https://kysely-org.github.io/kysely-apidoc/"
+    }
+  },
+  "highlightLanguages": [
+    "bash",
+    "console",
+    "css",
+    "html",
+    "javascript",
+    "json",
+    "jsonc",
+    "json5",
+    "tsx",
+    "typescript",
+    "sql"
+  ],
+  "excludeExternals": true,
+  "treatWarningsAsErrors": true
+}
