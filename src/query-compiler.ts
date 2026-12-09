@@ -1,8 +1,11 @@
 import {
+  ColumnUpdateNode,
   DefaultQueryCompiler,
   type InsertQueryNode,
+  OnConflictNode,
   OrActionNode,
-  type TableNode,
+  ReferenceNode,
+  TableNode,
 } from 'kysely'
 
 const ID_WRAP_REGEX = /"/g
@@ -67,13 +70,40 @@ export class DuckDbQueryCompiler extends DefaultQueryCompiler {
     this.append(`or ${node.action}`)
   }
 
-  /** MySQL's REPLACE INTO is INSERT OR REPLACE in DuckDB. */
+  /**
+   * DuckDB's INSERT OR REPLACE reports a row as written but keeps the old value
+   * of a column with a secondary index. Its documented equivalent,
+   * ON CONFLICT DO UPDATE SET each inserted column to excluded.column, updates
+   * every column, so replaceInto() and orReplace() compile to that. Without a
+   * column list, or next to an explicit onConflict(), there is nothing to
+   * spell out and DuckDB's own OR REPLACE (or its error) applies.
+   */
   protected override visitInsertQuery(node: InsertQueryNode): void {
-    super.visitInsertQuery(
-      node.replace
-        ? { ...node, replace: false, orAction: OrActionNode.create('replace') }
-        : node,
-    )
+    const replace = node.replace || node.orAction?.action === 'replace'
+    if (!replace) {
+      super.visitInsertQuery(node)
+      return
+    }
+    const base = { ...node, replace: false, orAction: undefined }
+    if (!node.columns?.length || node.onConflict) {
+      super.visitInsertQuery({
+        ...base,
+        orAction: OrActionNode.create('replace'),
+      })
+      return
+    }
+    const excluded = TableNode.create('excluded')
+    super.visitInsertQuery({
+      ...base,
+      onConflict: OnConflictNode.cloneWith(OnConflictNode.create(), {
+        updates: node.columns.map((column) =>
+          ColumnUpdateNode.create(
+            column,
+            ReferenceNode.create(column, excluded),
+          ),
+        ),
+      }),
+    })
   }
 
   /**
