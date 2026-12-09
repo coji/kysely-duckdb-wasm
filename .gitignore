@@ -3,3 +3,4 @@ local_backup/
 dist/
 docs/
 verify-artifacts/
+.claude/worktrees/
