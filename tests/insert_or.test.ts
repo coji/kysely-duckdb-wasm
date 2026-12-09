@@ -74,3 +74,20 @@ test('orReplace and replaceInto update an indexed column', async () => {
     { k: 2, v: 'd', w: null },
   ])
 })
+
+test('a replace without a column list throws instead of losing updates', async () => {
+  const kysely = await setupDb()
+  const db = kysely.withTables<{ kv: { k: number; v: string } }>()
+
+  const fromSelect = db.selectFrom('kv').selectAll()
+  expect(() => db.replaceInto('kv').expression(fromSelect).compile()).toThrow(
+    /need a column list/,
+  )
+  expect(() =>
+    db.insertInto('kv').orReplace().expression(fromSelect).compile(),
+  ).toThrow(/need a column list/)
+  expect(
+    db.replaceInto('kv').columns(['k', 'v']).expression(fromSelect).compile()
+      .sql,
+  ).toContain('on conflict do update set')
+})
