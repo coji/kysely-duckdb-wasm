@@ -4,7 +4,7 @@ The package exports `datatypes` helpers that build DuckDB literals Kysely has no
 
 ## Sub-features
 
-- `dt-list` writes `list([...])` and reads back an array.
+- `dt-list` writes `list([...])` and reads back an array, and a list of timestamps reads back as `Date`s.
 - `dt-struct` writes `struct({...})` and reads back an object, and a struct field works in `where`.
 - `dt-map` writes `map([[k, v]])` and reads back a `{k=v}` string.
 - `dt-blob` writes `blob([...])` and reads back a `Uint8Array`, leading zero bytes kept.
@@ -29,7 +29,7 @@ Preconditions:
 - **Insert.** Run `verify.mjs drive --run-id <id> datatypes`. The check `insert with every helper stores one row` reads `"1n"`.
 - **Read back.** The same run. One check per helper compares the read value, for example `Uint8Array[0,170,255]` for the blob and `Date(2024-02-29T03:34:56.789Z)` for the `+09:00` timestamptz.
 - **Filter on a struct field.** The same run. The check `a struct field works in where` returns id 1.
-- **Proof.** `verify-artifacts/<id>/datatypes/result.json` has `status: pass` and 12 checks.
+- **Proof.** `verify-artifacts/<id>/datatypes/result.json` has `status: pass` and 13 checks.
 
 ## Gotchas
 

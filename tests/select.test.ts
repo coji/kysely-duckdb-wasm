@@ -182,7 +182,8 @@ test('LIST elements convert like top-level values', async () => {
       [{'a': 1, 'b': 'x'}] AS st,
       [INTERVAL 1 YEAR] AS iv,
       [[1, 2], [3]] AS nested,
-      {'l': [DATE '2024-01-02']} AS st_list`),
+      {'l': [DATE '2024-01-02']} AS st_list,
+      [DATE '2024-01-02', NULL]::DATE[2] AS fixed`),
   )
   const row = r.rows[0]
   expect(row['ts']).toEqual([new Date(Date.UTC(2024, 0, 2, 3, 4, 5, 678))])
@@ -192,4 +193,5 @@ test('LIST elements convert like top-level values', async () => {
   expect(row['iv']).toEqual([{ months: 12, days: 0, micros: 0 }])
   expect(row['nested']).toEqual([[1, 2], [3]])
   expect(row['st_list']).toEqual({ l: [new Date(Date.UTC(2024, 0, 2))] })
+  expect(row['fixed']).toEqual([new Date(Date.UTC(2024, 0, 2)), null])
 })

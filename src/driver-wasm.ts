@@ -244,12 +244,12 @@ class DuckDBConnection implements DatabaseConnection {
         break
 
       case arrow.Type.List:
-        if (value?.toArray && typeof value.toArray === 'function') {
-          const arr = value.toArray()
-          if (ArrayBuffer.isView(arr)) {
-            return Array.from(arr as any)
-          }
-          return arr
+      case arrow.Type.FixedSizeList:
+        if (value?.[Symbol.iterator]) {
+          const child = type.children[0]
+          return Array.from(value as Iterable<unknown>, (v) =>
+            this.convertArrowValue(v, child),
+          )
         }
         break
 
