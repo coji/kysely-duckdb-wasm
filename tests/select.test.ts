@@ -170,3 +170,26 @@ test('TIMESTAMPTZ with offset converts to UTC', async () => {
   expect(r.rows.length).toBe(1)
   expect(r.rows[0]['t']).toEqual(new Date(Date.UTC(1992, 8, 20, 8, 30, 0, 123)))
 })
+
+test('LIST elements convert like top-level values', async () => {
+  const kysely = await setupDb()
+
+  const r = await kysely.executeQuery<Record<string, unknown>>(
+    CompiledQuery.raw(`SELECT
+      [TIMESTAMP '2024-01-02 03:04:05.678'] AS ts,
+      [DATE '2024-01-02'] AS dt,
+      ['\\x15\\x00'::BLOB] AS bl,
+      [{'a': 1, 'b': 'x'}] AS st,
+      [INTERVAL 1 YEAR] AS iv,
+      [[1, 2], [3]] AS nested,
+      {'l': [DATE '2024-01-02']} AS st_list`),
+  )
+  const row = r.rows[0]
+  expect(row['ts']).toEqual([new Date(Date.UTC(2024, 0, 2, 3, 4, 5, 678))])
+  expect(row['dt']).toEqual([new Date(Date.UTC(2024, 0, 2))])
+  expect(row['bl']).toEqual([new Uint8Array([0x15, 0x00])])
+  expect(row['st']).toEqual([{ a: 1, b: 'x' }])
+  expect(row['iv']).toEqual([{ months: 12, days: 0, micros: 0 }])
+  expect(row['nested']).toEqual([[1, 2], [3]])
+  expect(row['st_list']).toEqual({ l: [new Date(Date.UTC(2024, 0, 2))] })
+})
