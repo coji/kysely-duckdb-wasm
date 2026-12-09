@@ -1,7 +1,7 @@
 import { type RawBuilder, sql } from 'kysely'
 
 export type DuckDBWasmDataTypes = {
-  BIT: string
+  BIT: Uint8Array
   BLOB: ArrayBufferLike
   BOOLEAN: boolean
   DATE: Date
@@ -42,7 +42,7 @@ export type DuckDBWasmDataTypes = {
 }
 
 // constructors
-export const bit = (value: string): RawBuilder<string> => sql`${value}::BIT`
+export const bit = (value: string): RawBuilder<Uint8Array> => sql`${value}::BIT`
 export const blob = (
   buf: Uint8Array | ArrayBufferLike | number[],
 ): RawBuilder<ArrayBufferLike> => {

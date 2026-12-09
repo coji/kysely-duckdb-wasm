@@ -63,7 +63,7 @@ export interface Database {
       x: number;
       y: string;
     };
-    bitstring1: DuckDBWasmDataTypes["BIT"];
+    bitstring1: DuckDBWasmDataTypes["BIT"]; // DuckDB's raw BIT bytes. Select `bitstring1::VARCHAR` to read '010101'.
     blob1: DuckDBWasmDataTypes["BLOB"];
     bool1: DuckDBWasmDataTypes["BOOLEAN"];
     date1: DuckDBWasmDataTypes["DATE"];
