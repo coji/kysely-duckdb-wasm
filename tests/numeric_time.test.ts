@@ -109,3 +109,49 @@ test('a bigint parameter is an integer inside expressions', async () => {
   )
   expect(r.rows).toEqual([{ sum: 9007199254740994n, type: 'BIGINT' }])
 })
+
+test('a negative bigint inside sql`` keeps the rest of the line', async () => {
+  const kysely = await setupDb()
+  await kysely.executeQuery(
+    CompiledQuery.raw('CREATE TABLE b (id INTEGER, n BIGINT);'),
+  )
+  await kysely.executeQuery(
+    CompiledQuery.raw('INSERT INTO b VALUES (1, 10), (2, 10);'),
+  )
+
+  const r = await sql<{
+    id: number
+  }>`SELECT id FROM b WHERE n-${-5n} > 0 AND id = 2`.execute(kysely)
+  expect(r.rows).toEqual([{ id: 2 }])
+})
+
+test('a bigint keeps its integer type at the edges of each range', async () => {
+  const kysely = await setupDb()
+
+  const r = await sql<Record<string, unknown>>`SELECT
+    ${2147483647n} + ${1n} AS past_int32,
+    ${-9223372036854775808n} AS bigint_min,
+    typeof(${-9223372036854775808n}) AS bigint_min_type,
+    ${-(2n ** 127n)} AS hugeint_min,
+    typeof(${2n ** 127n - 1n}) AS hugeint_max_type,
+    ${-5n}::VARCHAR AS negative_text`.execute(kysely)
+  expect(r.rows).toEqual([
+    {
+      past_int32: 2147483648n,
+      bigint_min: -9223372036854775808n,
+      bigint_min_type: 'BIGINT',
+      hugeint_min: -(2n ** 127n),
+      hugeint_max_type: 'HUGEINT',
+      negative_text: '-5',
+    },
+  ])
+})
+
+test('a bigint outside HUGEINT throws instead of changing type', async () => {
+  const kysely = await setupDb()
+
+  expect(() => sql`SELECT ${2n ** 127n}`.compile(kysely)).toThrow(RangeError)
+  expect(() => sql`SELECT ${-(2n ** 127n) - 1n}`.compile(kysely)).toThrow(
+    RangeError,
+  )
+})
