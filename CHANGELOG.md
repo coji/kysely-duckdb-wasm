@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/coji/kysely-duckdb-wasm/compare/kysely-duckdb-wasm-v0.6.0...kysely-duckdb-wasm-v0.6.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* publish only dist with the package ([#41](https://github.com/coji/kysely-duckdb-wasm/issues/41)) ([a696fa8](https://github.com/coji/kysely-duckdb-wasm/commit/a696fa871143d5a3da0bec2c4fd8dc60f99ef8b0))
+
 ## [0.6.0](https://github.com/coji/kysely-duckdb-wasm/compare/kysely-duckdb-wasm-v0.5.0...kysely-duckdb-wasm-v0.6.0) (2026-12-09)
 
 
