@@ -41,6 +41,25 @@ The configuration object of `DuckDbDialect` can contain the following properties
 
 - `tableMappings`: A mapping of table names in Kysely to DuckDB table expressions. This is useful if you want to use DuckDB's external data sources, such as JSON files or CSV files.
 
+### Create Tables from Queries (Experimental Feature)
+
+`KyselyDuckDbExtension` is a `Kysely` subclass with `createTablesAsSelect`. It runs `CREATE TABLE ... AS (<query>)` for each entry and returns the same instance, typed with the new tables.
+
+```ts
+import { DuckDbDialect, KyselyDuckDbExtension } from '@coji/kysely-duckdb-wasm'
+
+const db = new KyselyDuckDbExtension<Database>({ dialect: duckdbDialect })
+const db2 = await db.createTablesAsSelect({
+  adults: db
+    .selectFrom('person')
+    .select(['id', 'first_name'])
+    .where('age', '>=', 18),
+})
+const adults = await db2.selectFrom('adults').selectAll().execute()
+```
+
+Table names must match `^[A-Za-z_][A-Za-z0-9_]*$`. Other names throw before any SQL runs.
+
 ### DuckDB DataTypes Supports (Experimental Feature)
 
 DuckDB supports various data types like arrays, structs, blobs and more.

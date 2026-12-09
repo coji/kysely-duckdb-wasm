@@ -21,7 +21,13 @@ const HARNESS = dirname(fileURLToPath(import.meta.url))
 const REPO = resolve(HARNESS, '../../../..')
 const RUNS = join(tmpdir(), 'kdw-verify')
 const ARTIFACTS = join(REPO, 'verify-artifacts')
-const FEATURES = ['table-mappings', 'crud', 'datatypes', 'introspection']
+const FEATURES = [
+  'table-mappings',
+  'crud',
+  'datatypes',
+  'introspection',
+  'ctas',
+]
 const repoPkg = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8'))
 
 const [command, ...rest] = process.argv.slice(2)

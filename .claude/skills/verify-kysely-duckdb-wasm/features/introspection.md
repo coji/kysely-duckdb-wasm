@@ -29,4 +29,4 @@ Preconditions:
 
 ## Gotchas
 
-- `KyselyDuckDbExtension.createTablesAsSelect` exists in `src/extension.ts` but `src/index.ts` does not export it, so users cannot import it. It has no entry in this map. If it becomes public, add a feature file for it.
+- `getTables()` lists views too. Filter on `isView` when only base tables are wanted.

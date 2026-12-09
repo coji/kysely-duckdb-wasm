@@ -9,6 +9,7 @@ const features = {
   crud: () => import('./features/crud.js'),
   datatypes: () => import('./features/datatypes.js'),
   introspection: () => import('./features/introspection.js'),
+  ctas: () => import('./features/ctas.js'),
 }
 
 const normalize = (v) => {
