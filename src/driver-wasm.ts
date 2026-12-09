@@ -44,6 +44,7 @@ export class DuckDbWasmDriver implements Driver {
     await connection.executeQuery(CompiledQuery.raw('BEGIN'))
   }
 
+  /** Commits the open transaction with `COMMIT`. */
   async commitTransaction(connection: DatabaseConnection): Promise<void> {
     await connection.executeQuery(CompiledQuery.raw('COMMIT'))
   }
