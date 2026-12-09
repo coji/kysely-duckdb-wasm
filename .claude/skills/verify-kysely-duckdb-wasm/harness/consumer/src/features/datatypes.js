@@ -42,7 +42,24 @@ export async function run({ createDb, check }) {
     row.payload,
     new Uint8Array([0x00, 0xaa, 0xff]),
   )
-  check('bit() reads back as a bit string', row.flags, '0101')
+  check(
+    'bit() reads back as DuckDB BIT bytes',
+    row.flags,
+    new Uint8Array([4, 0xf5]),
+  )
+  check(
+    'a BIT column reads as a bit string through VARCHAR',
+    await db
+      .selectFrom('typed')
+      .select(sql`flags::VARCHAR`.as('flags'))
+      .execute(),
+    [{ flags: '0101' }],
+  )
+  check(
+    'blob() bytes that look like a bit pattern stay bytes',
+    await db.selectNoFrom(t.blob([0x15, 0x00]).as('b')).execute(),
+    [{ b: new Uint8Array([0x15, 0x00]) }],
+  )
   check(
     'date() reads back as a UTC midnight Date',
     row.day,

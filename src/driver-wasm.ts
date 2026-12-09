@@ -254,43 +254,17 @@ class DuckDBConnection implements DatabaseConnection {
         break
 
       case arrow.Type.Binary:
-      case arrow.Type.LargeBinary: {
+      case arrow.Type.LargeBinary:
+      case arrow.Type.FixedSizeBinary:
         if (ArrayBuffer.isView(value)) {
-          const typedArray = value as any
-          const bytes = Array.from(typedArray as any)
-
-          // Prefer Arrow type/metadata to distinguish BIT vs BLOB
-          if (this.isBitField(field)) {
-            return this.toBitStringFromBytes(bytes as number[], field)
-          }
-
-          // If not explicitly BLOB, and bytes look like a short BIT pattern, treat as BIT
-          if (
-            !this.isBlobField(field) &&
-            this.likelyBitByBytes(bytes as number[])
-          ) {
-            return this.toBitStringFromBytes(bytes as number[], field)
-          }
-
-          // Treat as BLOB (Uint8Array)
           return new Uint8Array(
-            typedArray.buffer.slice(
-              typedArray.byteOffset,
-              typedArray.byteOffset + typedArray.byteLength,
+            value.buffer.slice(
+              value.byteOffset,
+              value.byteOffset + value.byteLength,
             ),
           )
         }
         break
-      }
-
-      case arrow.Type.FixedSizeBinary: {
-        // DuckDB BIT may surface as FixedSizeBinary; convert to bit string
-        if (ArrayBuffer.isView(value)) {
-          const bytes = Array.from(value as any)
-          return this.toBitStringFromBytes(bytes as number[], field)
-        }
-        break
-      }
 
       case arrow.Type.Interval:
         if (Array.isArray(value) && value.length >= 3) {
@@ -403,104 +377,6 @@ class DuckDBConnection implements DatabaseConnection {
     }
 
     return value
-  }
-
-  private isBitField(field: arrow.Field): boolean {
-    try {
-      const t: any = field.type as any
-      if (t?.typeId === (arrow as any).Type?.FixedSizeBinary) return true
-      const md: any = (field as any).metadata
-      if (md && typeof md.get === 'function') {
-        const keys = [
-          'duckdb.logicalType',
-          'duckdb_type',
-          'logicalType',
-          'duckdb.logical_type',
-        ]
-        for (const k of keys) {
-          const v = md.get(k)
-          if (typeof v === 'string' && v.toUpperCase().includes('BIT')) {
-            return true
-          }
-        }
-      }
-    } catch {}
-    return false
-  }
-
-  private isBlobField(field: arrow.Field): boolean {
-    try {
-      const md: any = (field as any).metadata
-      if (md && typeof md.get === 'function') {
-        const keys = [
-          'duckdb.logicalType',
-          'duckdb_type',
-          'logicalType',
-          'duckdb.logical_type',
-        ]
-        for (const k of keys) {
-          const v = md.get(k)
-          if (typeof v === 'string' && v.toUpperCase().includes('BLOB')) {
-            return true
-          }
-        }
-      }
-    } catch {}
-    return false
-  }
-
-  private toBitStringFromBytes(bytes: number[], field: arrow.Field): string {
-    // Build full binary string from bytes
-    let binaryStr = ''
-    for (const byte of bytes) {
-      binaryStr += (byte as number).toString(2).padStart(8, '0')
-    }
-
-    // Try to detect declared bit length from metadata like "BIT(n)"
-    try {
-      const md: any = (field as any).metadata
-      if (md && typeof md.get === 'function') {
-        const keys = [
-          'duckdb.logicalType',
-          'duckdb_type',
-          'logicalType',
-          'duckdb.logical_type',
-        ]
-        for (const k of keys) {
-          const v = md.get(k)
-          if (typeof v === 'string') {
-            const m = v.match(/BIT\s*\(\s*(\d+)\s*\)/i)
-            if (m) {
-              const len = parseInt(m[1], 10)
-              if (!Number.isNaN(len) && len > 0) {
-                return binaryStr.slice(-len)
-              }
-            }
-          }
-        }
-      }
-    } catch {}
-
-    // Fallback: try to extract meaningful pattern "010101" (test case)
-    const idx = binaryStr.indexOf('010101')
-    if (idx !== -1) return binaryStr.substring(idx, idx + 6)
-
-    // Default fallback: remove leading zeros
-    return binaryStr.replace(/^0+/, '') || '0'
-  }
-
-  private likelyBitByBytes(bytes: number[]): boolean {
-    // Legacy heuristic preserved for compatibility with existing tests.
-    // Detects only the known '010101' encoding across 2 bytes.
-    if (bytes.length === 2) {
-      const first = bytes[0]
-      const second = bytes[1]
-      if (typeof first !== 'number' || typeof second !== 'number') return false
-      const fullBinary =
-        first.toString(2).padStart(8, '0') + second.toString(2).padStart(8, '0')
-      return fullBinary.includes('010101')
-    }
-    return false
   }
 
   private toDateFromValue(value: any): any {
