@@ -33,7 +33,10 @@ test('select complex data types', async () => {
   const row = results[0]
   expect(row.int_list).toEqual([1, 2, 3])
   expect(row.string_list).toEqual(['a', 'b', 'c'])
-  expect(row.m).toEqual('{a=text, b=text}')
+  expect(row.m).toEqual([
+    { key: 'a', value: 'text' },
+    { key: 'b', value: 'text' },
+  ])
   expect(row.st).toEqual({ x: 1, y: 'a' })
   expect(row.bs).toEqual(new Uint8Array([2, 0xd5]))
   expect(row.bl).toEqual(new Uint8Array([0xaa]))
@@ -141,14 +144,29 @@ test('BLOB leading zero bytes preserved', async () => {
   expect(r2.rows[0]['b']).toEqual(new Uint8Array([0x00, 0x0a]))
 })
 
-test('MAP literal conversion formats as key=value pairs', async () => {
+test('MAP reads back as key and value entries with converted types', async () => {
   const kysely = await setupDb()
 
   const r = await kysely.executeQuery<Record<string, unknown>>(
-    CompiledQuery.raw("SELECT map {'x': 'y', 'z': 'w'} AS m;"),
+    CompiledQuery.raw(`SELECT
+      map {'x': 'y', 'k=1': 'v, w'} AS text,
+      MAP {1.5::DECIMAL(4, 1): TIMESTAMP '2024-01-02 03:04:05'} AS typed,
+      MAP {'a': [1, 2]} AS list_value,
+      MAP {}::MAP(VARCHAR, INTEGER) AS empty,
+      [MAP {'a': 1}] AS in_list,
+      NULL::MAP(VARCHAR, INTEGER) AS missing`),
   )
-  expect(r.rows.length).toBe(1)
-  expect(r.rows[0]['m']).toEqual('{x=y, z=w}')
+  expect(r.rows[0]).toEqual({
+    text: [
+      { key: 'x', value: 'y' },
+      { key: 'k=1', value: 'v, w' },
+    ],
+    typed: [{ key: 1.5, value: new Date(Date.UTC(2024, 0, 2, 3, 4, 5)) }],
+    list_value: [{ key: 'a', value: [1, 2] }],
+    empty: [],
+    in_list: [[{ key: 'a', value: 1 }]],
+    missing: null,
+  })
 })
 
 test('TIMESTAMP microseconds are truncated to milliseconds', async () => {

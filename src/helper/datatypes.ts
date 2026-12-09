@@ -1,5 +1,8 @@
 import { type RawBuilder, sql } from 'kysely'
 
+/** A DuckDB MAP as ordered entries, so keys of any type survive. */
+export type DuckDBWasmMap<K = unknown, V = unknown> = { key: K; value: V }[]
+
 export type DuckDBWasmDataTypes = {
   BIT: Uint8Array
   BLOB: Uint8Array
@@ -34,7 +37,7 @@ export type DuckDBWasmDataTypes = {
   TEXT: string
   STRING: string
 
-  MAP: string
+  MAP: DuckDBWasmMap
 
   // duckdb 0.8.1
   TIMESTAMP: Date

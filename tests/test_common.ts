@@ -1,5 +1,8 @@
 import * as duckdb from '@duckdb/duckdb-wasm'
-import type { DuckDBWasmDataTypes } from '../src/helper/datatypes'
+import type {
+  DuckDBWasmDataTypes,
+  DuckDBWasmMap,
+} from '../src/helper/datatypes'
 import { DuckDbDialect } from '../src/index'
 import personData from './person.json'
 
@@ -12,7 +15,7 @@ export interface Database {
   t2: {
     int_list: number[]
     string_list: string[]
-    m: string
+    m: DuckDBWasmMap<string, string>
     st: {
       x: number
       y: string

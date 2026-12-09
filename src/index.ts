@@ -84,5 +84,5 @@ export class DuckDbDialect implements Dialect {
 export { DuckDbWasmDriver, type DuckDbWasmDriverConfig } from './driver-wasm'
 export { KyselyDuckDbExtension, type CompiledQuerySchema } from './extension'
 export * as datatypes from './helper/datatypes'
-export type { DuckDBWasmDataTypes } from './helper/datatypes'
+export type { DuckDBWasmDataTypes, DuckDBWasmMap } from './helper/datatypes'
 export type { DuckDbQueryCompilerConfigs } from './query-compiler'
