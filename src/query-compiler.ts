@@ -1,4 +1,12 @@
-import { DefaultQueryCompiler, type TableNode } from 'kysely'
+import {
+  ColumnUpdateNode,
+  DefaultQueryCompiler,
+  type InsertQueryNode,
+  OnConflictNode,
+  OrActionNode,
+  ReferenceNode,
+  TableNode,
+} from 'kysely'
 
 const ID_WRAP_REGEX = /"/g
 
@@ -57,6 +65,53 @@ export class DuckDbQueryCompiler extends DefaultQueryCompiler {
     super()
     this.#configs = configs
   }
+
+  /** DuckDB writes INSERT OR IGNORE, as SQLite does. */
+  protected override visitOrAction(node: OrActionNode): void {
+    this.append(`or ${node.action}`)
+  }
+
+  /**
+   * DuckDB's INSERT OR REPLACE reports a row as written but keeps the old value
+   * of a column with a secondary index. Its documented equivalent,
+   * ON CONFLICT DO UPDATE SET each inserted column to excluded.column, updates
+   * every column, so replaceInto() and orReplace() compile to that, and throw
+   * when there is no column list to spell out.
+   */
+  protected override visitInsertQuery(node: InsertQueryNode): void {
+    const replace = node.replace || node.orAction?.action === 'replace'
+    if (!replace) {
+      super.visitInsertQuery(node)
+      return
+    }
+    const base = { ...node, replace: false, orAction: undefined }
+    if (node.onConflict) {
+      // DuckDB rejects OR REPLACE next to ON CONFLICT with its own error.
+      super.visitInsertQuery({
+        ...base,
+        orAction: OrActionNode.create('replace'),
+      })
+      return
+    }
+    if (!node.columns?.length) {
+      throw new Error(
+        "replaceInto() and orReplace() need a column list on DuckDB. Add .columns([...]) before .expression(...). Without it the update cannot be spelled out, and DuckDB's INSERT OR REPLACE keeps the old value of an indexed column.",
+      )
+    }
+    const excluded = TableNode.create('excluded')
+    super.visitInsertQuery({
+      ...base,
+      onConflict: OnConflictNode.cloneWith(OnConflictNode.create(), {
+        updates: node.columns.map((column) =>
+          ColumnUpdateNode.create(
+            column,
+            ReferenceNode.create(column, excluded),
+          ),
+        ),
+      }),
+    })
+  }
+
   /**
    * duckdb-wasm sends parameters as JSON, which cannot hold a bigint, so a
    * bigint is written into the SQL. CAST(... AS type) keeps it one typed
