@@ -320,3 +320,17 @@ test('a value beside an INTERVAL reads the same as in its own column', async () 
   expect(beside).toEqual({ ...alone, iv: interval(0, 1, 0) })
   expect(listed).toEqual([{ ...alone, iv: interval(2, 0, 0) }])
 })
+
+test('an empty result with a nested INTERVAL column reads no rows', async () => {
+  const kysely = await setupDb()
+
+  for (const select of [
+    'SELECT [INTERVAL 1 DAY] AS v WHERE false',
+    "SELECT {'a': INTERVAL 1 DAY} AS v WHERE false",
+    'SELECT MAP {1: INTERVAL 1 DAY} AS v WHERE false',
+    'SELECT union_value(iv := INTERVAL 1 DAY)::UNION(iv INTERVAL, n INTEGER) AS v WHERE false',
+  ]) {
+    const r = await kysely.executeQuery(CompiledQuery.raw(select))
+    expect(r.rows, select).toEqual([])
+  }
+})
