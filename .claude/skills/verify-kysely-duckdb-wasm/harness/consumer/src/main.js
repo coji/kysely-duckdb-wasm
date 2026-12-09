@@ -73,6 +73,7 @@ main()
             `<tr><td>${c.name}</td><td class="${c.ok ? 'ok' : 'ng'}">${c.ok ? 'ok' : 'NG'}</td><td><code>${JSON.stringify(c.actual)}</code></td></tr>`,
         )
         .join('')
+    report.status = pass ? 'pass' : 'fail'
     const result = document.getElementById('result')
     result.textContent = JSON.stringify(report, null, 2)
     result.dataset.status = pass ? 'pass' : 'fail'

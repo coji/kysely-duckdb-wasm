@@ -5,6 +5,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -105,11 +106,11 @@ async function launch() {
 
   const port = await freePort()
   const log = join(dir, 'vite.log')
-  writeFileSync(log, '')
+  const logFd = openSync(log, 'w')
   const child = spawn(
     join(app, 'node_modules/.bin/vite'),
     ['--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-    { cwd: app, detached: true, stdio: ['ignore', 'ignore', 'ignore'] },
+    { cwd: app, detached: true, stdio: ['ignore', logFd, logFd] },
   )
   child.unref()
   const state = {
@@ -146,12 +147,14 @@ async function doctor(id) {
     processAlive: isAlive(state.pid),
     pageServed: false,
     workerServed: false,
-    installedVersion: JSON.parse(
-      readFileSync(join(installed, 'package.json'), 'utf8'),
-    ).version,
+    installedVersion: existsSync(join(installed, 'package.json'))
+      ? JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
+          .version
+      : null,
     distMatchesRepoBuild:
+      existsSync(join(installed, 'dist/index.js')) &&
       sha256(join(installed, 'dist/index.js')) ===
-      sha256(join(REPO, 'dist/index.js')),
+        sha256(join(REPO, 'dist/index.js')),
     chromiumLaunches: false,
   }
   try {
