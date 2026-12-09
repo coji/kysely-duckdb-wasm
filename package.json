@@ -48,8 +48,8 @@
     "@biomejs/biome": "2.6.10",
     "@duckdb/duckdb-wasm": "1.32.0",
     "@types/node": "^24.19.4",
-    "@vitest/browser": "4.1.8",
-    "@vitest/browser-playwright": "4.1.8",
+    "@vitest/browser": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
     "apache-arrow": "^17.0.0",
     "kysely": "^0.29.9",
     "playwright": "1.65.2",
@@ -58,7 +58,7 @@
     "tsdown": "^0.23.8",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.8"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@duckdb/duckdb-wasm": "*",
