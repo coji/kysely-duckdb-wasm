@@ -47,7 +47,9 @@ test('orReplace and replaceInto update an indexed column', async () => {
     ),
   )
   await kysely.executeQuery(CompiledQuery.raw('CREATE INDEX kv_v ON kv (v)'))
-  const db = kysely.withTables<{ kv: { k: number; v: string; w: string } }>()
+  const db = kysely.withTables<{
+    kv: { k: number; v: string; w: string | null }
+  }>()
   await db.insertInto('kv').values({ k: 1, v: 'a', w: 'x' }).execute()
 
   await db.insertInto('kv').orReplace().values({ k: 1, v: 'b' }).execute()
