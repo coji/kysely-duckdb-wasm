@@ -5,9 +5,8 @@ export async function run({ createDb, check }) {
   const db = createDb()
   await sql`CREATE TABLE typed (
     id INTEGER, tags VARCHAR[], pos STRUCT(x INTEGER, y VARCHAR), attrs MAP(VARCHAR, VARCHAR),
-    payload BLOB, flags BIT, day DATE, seen_at TIMESTAMP, seen_atz TIMESTAMPTZ)`.execute(
-    db,
-  )
+    payload BLOB, flags BIT, day DATE, seen_at TIMESTAMP, seen_atz TIMESTAMPTZ,
+    span INTERVAL)`.execute(db)
 
   const inserted = await db
     .insertInto('typed')
@@ -21,6 +20,7 @@ export async function run({ createDb, check }) {
       day: t.date(new Date(Date.UTC(2024, 1, 29))),
       seen_at: t.timestamp('2024-02-29 12:34:56.789'),
       seen_atz: t.timestamptz('2024-02-29 12:34:56.789+09:00'),
+      span: sql`INTERVAL '1 year 2 months 3 days 04:05:06.789012'`,
     })
     .executeTakeFirst()
   check(
@@ -87,6 +87,28 @@ export async function run({ createDb, check }) {
           new Date(Date.UTC(2024, 1, 29, 12, 34, 56, 789)),
           new Date(Date.UTC(2024, 1, 29, 12, 34, 56, 789)),
         ],
+      },
+    ],
+  )
+  check('an INTERVAL column reads back months, days and micros', row.span, {
+    months: 14,
+    days: 3,
+    micros: 14706789012,
+  })
+  check(
+    'INTERVALs inside a list and a map read back every element',
+    (
+      await sql`SELECT list_value(span, INTERVAL 2 DAY, INTERVAL 3 MONTH) AS l,
+        MAP {'k': span} AS m FROM typed`.execute(db)
+    ).rows,
+    [
+      {
+        l: [
+          { months: 14, days: 3, micros: 14706789012 },
+          { months: 0, days: 2, micros: 0 },
+          { months: 3, days: 0, micros: 0 },
+        ],
+        m: [{ key: 'k', value: { months: 14, days: 3, micros: 14706789012 } }],
       },
     ],
   )
