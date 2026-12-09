@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0](https://github.com/coji/kysely-duckdb-wasm/compare/kysely-duckdb-wasm-v0.4.0...kysely-duckdb-wasm-v0.5.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* BIT columns read back as DuckDB's raw BIT bytes (Uint8Array) instead of a bit string, and DuckDBWasmDataTypes['BIT'] is now Uint8Array. Select `col::VARCHAR` to read a bit string.
+
+### Bug Fixes
+
+* read Arrow binary values as bytes and stop guessing BIT ([59ce528](https://github.com/coji/kysely-duckdb-wasm/commit/59ce52849504c32b6eb178816bbea3bde448ae46))
+
 ## [0.4.0](https://github.com/coji/kysely-duckdb-wasm/compare/kysely-duckdb-wasm-v0.3.0...kysely-duckdb-wasm-v0.4.0) (2026-06-08)
 
 
