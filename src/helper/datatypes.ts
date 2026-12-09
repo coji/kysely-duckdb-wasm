@@ -6,6 +6,8 @@ export type DuckDBWasmDataTypes = {
   BOOLEAN: boolean
   DATE: Date
   ENUM: string
+  DECIMAL: number | bigint
+  TIME: string
   INTERVAL: { months: number; days: number; micros: number }
 
   TINYINT: number
@@ -17,14 +19,14 @@ export type DuckDBWasmDataTypes = {
   INT4: number
   INT: number
   SIGNED: number
-  BIGINT: number
-  INT8: number
-  LONG: number
-  HUGEINT: number
+  BIGINT: bigint
+  INT8: bigint
+  LONG: bigint
+  HUGEINT: bigint
   UTINYINT: number
   USMALLINT: number
   UINTEGER: number
-  UBIGINT: number
+  UBIGINT: bigint
 
   VARCHAR: string
   CHAR: string

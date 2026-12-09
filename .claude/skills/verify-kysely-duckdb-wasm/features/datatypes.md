@@ -13,6 +13,8 @@ The package exports `datatypes` helpers that build DuckDB literals Kysely has no
 - `dt-date` writes `date(Date)` and reads back a UTC-midnight `Date`.
 - `dt-timestamp` writes `timestamp(...)` and `timestamptz(...)` and reads back `Date`s, with the offset converted to UTC.
 
+- `dt-numeric-time` reads BIGINT and HUGEINT as exact `bigint`, DECIMAL with a scale as `number` and without one as `bigint`, and TIME as DuckDB's text form.
+
 ## How to get to it (user POV)
 
 - `import { datatypes } from '@coji/kysely-duckdb-wasm'`.
@@ -29,7 +31,7 @@ Preconditions:
 - **Insert.** Run `verify.mjs drive --run-id <id> datatypes`. The check `insert with every helper stores one row` reads `"1n"`.
 - **Read back.** The same run. One check per helper compares the read value, for example `Uint8Array[0,170,255]` for the blob and `Date(2024-02-29T03:34:56.789Z)` for the `+09:00` timestamptz.
 - **Filter on a struct field.** The same run. The check `a struct field works in where` returns id 1.
-- **Proof.** `verify-artifacts/<id>/datatypes/result.json` has `status: pass` and 13 checks.
+- **Proof.** `verify-artifacts/<id>/datatypes/result.json` has `status: pass` and 14 checks.
 
 ## Gotchas
 
@@ -37,3 +39,6 @@ Preconditions:
 - `at` is a reserved word in DuckDB. A column named `at` fails with a parser error, so the journey uses `seen_at`.
 - `map()` reads back as a string such as `{k=v}`, not as a `Map`. That matches `DuckDBWasmDataTypes['MAP']`.
 - Timestamps keep milliseconds only. Microseconds are truncated on read.
+- HUGEINT reaches the driver as DECIMAL(38, 0), so any DECIMAL with scale 0 also reads back as `bigint`.
+- UHUGEINT reaches the driver as Arrow Binary, the same as BLOB, so it reads back as 16 raw bytes. Cast it with `::VARCHAR`.
+- TIMETZ loses its offset in Arrow and reads back as the local time text. Cast it with `::VARCHAR` to keep the offset.

@@ -10,6 +10,41 @@ export interface DuckDbWasmDriverConfig {
   ) => Promise<void>
 }
 
+/**
+ * Arrow hands a DECIMAL as little-endian 32-bit words of a two's complement
+ * integer. Scale 0 (HUGEINT arrives as DECIMAL(38, 0)) stays exact as bigint.
+ */
+const decimalToJs = (words: Uint32Array, scale: number): bigint | number => {
+  let n = 0n
+  for (let i = words.length - 1; i >= 0; i--) {
+    n = (n << 32n) | BigInt(words[i])
+  }
+  const bits = BigInt(words.length * 32)
+  if (n >> (bits - 1n)) n -= 1n << bits
+  if (scale === 0) return n
+  const sign = n < 0n ? '-' : ''
+  const digits = (n < 0n ? -n : n).toString().padStart(scale + 1, '0')
+  return Number(`${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`)
+}
+
+const MICROS_PER_UNIT: Record<arrow.TimeUnit, number> = {
+  [arrow.TimeUnit.SECOND]: 1_000_000,
+  [arrow.TimeUnit.MILLISECOND]: 1_000,
+  [arrow.TimeUnit.MICROSECOND]: 1,
+  [arrow.TimeUnit.NANOSECOND]: 0.001,
+}
+
+const timeToString = (value: number | bigint, unit: arrow.TimeUnit): string => {
+  const micros = Math.round(Number(value) * MICROS_PER_UNIT[unit])
+  const pad = (n: number, width = 2) => String(n).padStart(width, '0')
+  const hours = Math.floor(micros / 3_600_000_000)
+  const minutes = Math.floor(micros / 60_000_000) % 60
+  const seconds = Math.floor(micros / 1_000_000) % 60
+  const fraction = micros % 1_000_000
+  const hms = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+  return fraction === 0 ? hms : `${hms}.${pad(fraction, 6).replace(/0+$/, '')}`
+}
+
 export class DuckDbWasmDriver implements Driver {
   readonly #config: DuckDbWasmDriverConfig
   #db?: duckdb.AsyncDuckDB
@@ -188,6 +223,12 @@ class DuckDBConnection implements DatabaseConnection {
 
     // Handle different DuckDB/Arrow data types based on both Arrow type and DuckDB metadata
     switch (type.typeId) {
+      case arrow.Type.Decimal:
+        return decimalToJs(value as Uint32Array, (type as arrow.Decimal).scale)
+
+      case arrow.Type.Time:
+        return timeToString(value, (type as arrow.Time).unit)
+
       case arrow.Type.Date:
       case arrow.Type.DateDay: {
         return this.toDateFromValue(value)

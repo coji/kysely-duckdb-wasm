@@ -37,7 +37,7 @@ test('DECIMAL with a scale reads back as a number', async () => {
   expect(r.rows[0]).toEqual({
     d4: 123.4,
     d18: -12345.678,
-    d38: 12345678901234567890.123456789,
+    d38: Number('12345678901234567890.1234567890'),
     small_neg: -0.01,
     list: [1.5, 2.5, null],
   })
