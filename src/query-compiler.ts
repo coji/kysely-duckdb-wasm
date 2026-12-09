@@ -65,7 +65,8 @@ export class DuckDbQueryCompiler extends DefaultQueryCompiler {
     super()
     this.#configs = configs
   }
-  /** DuckDB writes INSERT OR IGNORE and INSERT OR REPLACE, as SQLite does. */
+
+  /** DuckDB writes INSERT OR IGNORE, as SQLite does. */
   protected override visitOrAction(node: OrActionNode): void {
     this.append(`or ${node.action}`)
   }
@@ -74,9 +75,8 @@ export class DuckDbQueryCompiler extends DefaultQueryCompiler {
    * DuckDB's INSERT OR REPLACE reports a row as written but keeps the old value
    * of a column with a secondary index. Its documented equivalent,
    * ON CONFLICT DO UPDATE SET each inserted column to excluded.column, updates
-   * every column, so replaceInto() and orReplace() compile to that. Without a
-   * column list, or next to an explicit onConflict(), there is nothing to
-   * spell out and DuckDB's own OR REPLACE (or its error) applies.
+   * every column, so replaceInto() and orReplace() compile to that, and throw
+   * when there is no column list to spell out.
    */
   protected override visitInsertQuery(node: InsertQueryNode): void {
     const replace = node.replace || node.orAction?.action === 'replace'
@@ -85,12 +85,18 @@ export class DuckDbQueryCompiler extends DefaultQueryCompiler {
       return
     }
     const base = { ...node, replace: false, orAction: undefined }
-    if (!node.columns?.length || node.onConflict) {
+    if (node.onConflict) {
+      // DuckDB rejects OR REPLACE next to ON CONFLICT with its own error.
       super.visitInsertQuery({
         ...base,
         orAction: OrActionNode.create('replace'),
       })
       return
+    }
+    if (!node.columns?.length) {
+      throw new Error(
+        "replaceInto() and orReplace() need a column list on DuckDB. Add .columns([...]) before .expression(...). Without it the update cannot be spelled out, and DuckDB's INSERT OR REPLACE keeps the old value of an indexed column.",
+      )
     }
     const excluded = TableNode.create('excluded')
     super.visitInsertQuery({
