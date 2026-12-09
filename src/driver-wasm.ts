@@ -1,7 +1,15 @@
 import type * as duckdb from '@duckdb/duckdb-wasm'
-import type * as arrow from 'apache-arrow'
+import * as arrow from 'apache-arrow'
 import type { DatabaseConnection, Driver, QueryResult } from 'kysely'
-import { CompiledQuery } from 'kysely'
+import {
+  CompiledQuery,
+  DeleteQueryNode,
+  InsertQueryNode,
+  MergeQueryNode,
+  RawNode,
+  type RootOperationNode,
+  UpdateQueryNode,
+} from 'kysely'
 import { readRows } from './column-reader'
 
 export interface DuckDbWasmDriverConfig {
@@ -85,6 +93,35 @@ export class DuckDbWasmDriver implements Driver {
   }
 }
 
+/**
+ * DuckDB answers INSERT, UPDATE and DELETE without RETURNING with one row
+ * holding a "Count" column. A query built with Kysely says whether it is such
+ * a statement. Raw SQL, or a CompiledQuery made without Kysely, does not, so
+ * only DuckDB's own result shape counts.
+ */
+const returnsRowCount = (
+  node: RootOperationNode | undefined,
+  result: arrow.Table | arrow.RecordBatch,
+): boolean => {
+  if (
+    node &&
+    (InsertQueryNode.is(node) ||
+      UpdateQueryNode.is(node) ||
+      DeleteQueryNode.is(node) ||
+      MergeQueryNode.is(node))
+  ) {
+    return !node.returning
+  }
+  if (node && !RawNode.is(node)) return false
+  const [field] = result.schema.fields
+  return (
+    result.schema.fields.length === 1 &&
+    result.numRows === 1 &&
+    field.name === 'Count' &&
+    arrow.DataType.isInt(field.type)
+  )
+}
+
 class DuckDBConnection implements DatabaseConnection {
   readonly #conn: duckdb.AsyncDuckDBConnection
 
@@ -98,7 +135,7 @@ class DuckDBConnection implements DatabaseConnection {
     const stmt = await this.#conn.prepare(sql)
     try {
       const result = await stmt.query(...parameters)
-      return this.formatToResult(result)
+      return this.formatToResult(result, compiledQuery)
     } finally {
       // Ensure statement resources are released
       try {
@@ -130,7 +167,7 @@ class DuckDBConnection implements DatabaseConnection {
 
     try {
       for await (const result of iter as any) {
-        yield this.formatToResult(result)
+        yield this.formatToResult(result, compiledQuery)
       }
     } finally {
       // Close the statement once iteration completes or is aborted
@@ -144,27 +181,16 @@ class DuckDBConnection implements DatabaseConnection {
 
   private formatToResult<O>(
     result: arrow.Table | arrow.RecordBatch,
+    compiledQuery: CompiledQuery,
   ): QueryResult<O> {
-    const fields = result.schema.fields
-
-    // Detect DML without RETURNING: single count-like column
-    if (fields.length === 1 && result.numRows >= 1) {
-      const colName = fields[0].name
-      if (
-        colName === 'Count' ||
-        colName === 'count' ||
-        colName === 'changes' ||
-        colName === 'rows_affected'
-      ) {
-        const v = (result.get(0) as Record<string, unknown> | null)?.[colName]
-        const out: QueryResult<O> = { rows: [] as O[] } as any
-        if (typeof v === 'number') (out as any).numAffectedRows = BigInt(v)
-        else if (typeof v === 'bigint') (out as any).numAffectedRows = v
-        return out
+    if (returnsRowCount(compiledQuery.query, result)) {
+      const count = (result.get(0) as Record<string, unknown> | null)?.Count
+      return {
+        rows: [],
+        numAffectedRows:
+          typeof count === 'bigint' ? count : BigInt(Number(count ?? 0)),
       }
     }
-
-    // Otherwise, treat as row-producing result (SELECT or DML ... RETURNING)
     return { rows: readRows<O>(result) }
   }
 
