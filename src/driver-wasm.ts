@@ -10,6 +10,23 @@ export interface DuckDbWasmDriverConfig {
   ) => Promise<void>
 }
 
+const containsBigint = (value: unknown): boolean =>
+  typeof value === 'bigint' ||
+  (Array.isArray(value) && value.some(containsBigint))
+
+/**
+ * The query compiler writes a bigint into the SQL. One that reaches here came
+ * through CompiledQuery.raw or inside an array, and duckdb-wasm cannot send it
+ * as JSON.
+ */
+const assertNoBigintParameter = (parameters: readonly unknown[]): void => {
+  if (parameters.some(containsBigint)) {
+    throw new TypeError(
+      'A bigint parameter cannot be sent to DuckDB Wasm. Pass a bigint as a single value through the query builder or sql`` instead of CompiledQuery.raw or an array, or pass it as a string.',
+    )
+  }
+}
+
 /**
  * Arrow hands a DECIMAL as little-endian 32-bit words of a two's complement
  * integer. Scale 0 (HUGEINT arrives as DECIMAL(38, 0)) stays exact as bigint.
@@ -102,6 +119,7 @@ class DuckDBConnection implements DatabaseConnection {
 
   async executeQuery<O>(compiledQuery: CompiledQuery): Promise<QueryResult<O>> {
     const { sql, parameters } = compiledQuery
+    assertNoBigintParameter(parameters)
     const stmt = await this.#conn.prepare(sql)
     try {
       const result = await stmt.query(...parameters)
@@ -120,6 +138,7 @@ class DuckDBConnection implements DatabaseConnection {
     compiledQuery: CompiledQuery,
   ): AsyncIterableIterator<QueryResult<R>> {
     const { sql, parameters } = compiledQuery
+    assertNoBigintParameter(parameters)
     const stmt = await this.#conn.prepare(sql)
     let iter: AsyncIterable<any>
     try {

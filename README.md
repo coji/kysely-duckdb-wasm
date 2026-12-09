@@ -41,6 +41,8 @@ The configuration object of `DuckDbDialect` can contain the following properties
 
 - `tableMappings`: A mapping of table names in Kysely to DuckDB table expressions. This is useful if you want to use DuckDB's external data sources, such as JSON files or CSV files.
 
+DuckDB Wasm cannot send a bigint as a query parameter, so the dialect writes a bigint value into the SQL as `CAST(<value> AS BIGINT)`, or `HUGEINT` when it does not fit. A value outside HUGEINT throws a `RangeError`. `CompiledQuery.raw` parameters and array parameters bypass this, so pass a string there.
+
 ### Create Tables from Queries (Experimental Feature)
 
 `KyselyDuckDbExtension` is a `Kysely` subclass with `createTablesAsSelect`. It runs `CREATE TABLE ... AS (<query>)` for each entry and returns the same instance, typed with the new tables.
@@ -120,7 +122,7 @@ await kysely
     timestamp1: datatypes.timestamp(new Date()),
     timestamptz1: datatypes.timestamptz(new Date().toISOString().slice(0, -1) + '+03:00'),
     interval1: sql`INTERVAL 1 YEAR`,
-    bigint1: 9007199254740993n, // a bigint value is written as an integer literal
+    bigint1: 9007199254740993n, // written into the SQL as CAST(9007199254740993 AS BIGINT)
     decimal1: 12.5,
     time1: '12:34:56.789',
   }])
