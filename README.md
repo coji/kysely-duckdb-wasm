@@ -41,6 +41,8 @@ The configuration object of `DuckDbDialect` can contain the following properties
 
 - `tableMappings`: A mapping of table names in Kysely to DuckDB table expressions. This is useful if you want to use DuckDB's external data sources, such as JSON files or CSV files.
 
+DuckDB Wasm cannot send a bigint as a query parameter, so the dialect writes a bigint value into the SQL as `CAST(<value> AS BIGINT)`, or `HUGEINT` when it does not fit. A value outside HUGEINT throws a `RangeError`. A bigint inside an array or object parameter, or in `CompiledQuery.raw` parameters, bypasses this and throws. Build a list with `datatypes.list()` or `sql.join()`, and pass a string to `CompiledQuery.raw`.
+
 ### Create Tables from Queries (Experimental Feature)
 
 `KyselyDuckDbExtension` is a `Kysely` subclass with `createTablesAsSelect`. It runs `CREATE TABLE ... AS (<query>)` for each entry and returns the same instance, typed with the new tables.
@@ -93,6 +95,9 @@ export interface Database {
     timestamp1: DuckDBWasmDataTypes["TIMESTAMP"];
     timestamptz1: DuckDBWasmDataTypes["TIMESTAMPTZ"];
     interval1: DuckDBWasmDataTypes["INTERVAL"];
+    bigint1: DuckDBWasmDataTypes["BIGINT"]; // bigint. HUGEINT and UBIGINT are bigint too.
+    decimal1: DuckDBWasmDataTypes["DECIMAL"]; // number, or bigint when the scale is 0
+    time1: DuckDBWasmDataTypes["TIME"]; // string such as '12:34:56.789'
   };
 }
 
@@ -117,6 +122,9 @@ await kysely
     timestamp1: datatypes.timestamp(new Date()),
     timestamptz1: datatypes.timestamptz(new Date().toISOString().slice(0, -1) + '+03:00'),
     interval1: sql`INTERVAL 1 YEAR`,
+    bigint1: 9007199254740993n, // written into the SQL as CAST(9007199254740993 AS BIGINT)
+    decimal1: 12.5,
+    time1: '12:34:56.789',
   }])
   .execute();
 ```

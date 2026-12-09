@@ -39,12 +39,35 @@ export interface DuckDbQueryCompilerConfigs {
   }
 }
 
+const BIGINT_MIN = -(2n ** 63n)
+const BIGINT_MAX = 2n ** 63n - 1n
+const HUGEINT_MIN = -(2n ** 127n)
+const HUGEINT_MAX = 2n ** 127n - 1n
+
+const integerTypeFor = (value: bigint): 'BIGINT' | 'HUGEINT' => {
+  if (value >= BIGINT_MIN && value <= BIGINT_MAX) return 'BIGINT'
+  if (value >= HUGEINT_MIN && value <= HUGEINT_MAX) return 'HUGEINT'
+  throw new RangeError(`${value} does not fit in DuckDB HUGEINT`)
+}
+
 export class DuckDbQueryCompiler extends DefaultQueryCompiler {
   #configs: DuckDbQueryCompilerConfigs
 
   constructor(configs: DuckDbQueryCompilerConfigs) {
     super()
     this.#configs = configs
+  }
+  /**
+   * duckdb-wasm sends parameters as JSON, which cannot hold a bigint, so a
+   * bigint is written into the SQL. CAST(... AS type) keeps it one typed
+   * operand: a bare `-5` after `n-` would start a `--` comment.
+   */
+  protected override appendValue(value: unknown): void {
+    if (typeof value === 'bigint') {
+      this.append(`CAST(${value} AS ${integerTypeFor(value)})`)
+      return
+    }
+    super.appendValue(value)
   }
 
   protected override getCurrentParameterPlaceholder() {

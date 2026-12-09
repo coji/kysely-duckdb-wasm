@@ -89,6 +89,35 @@ export async function run({ createDb, check }) {
     ],
   )
   check(
+    'BIGINT, HUGEINT, DECIMAL and TIME read back as exact values',
+    (
+      await sql`SELECT 9007199254740993::BIGINT AS big,
+        170141183460469231731687303715884105727::HUGEINT AS huge,
+        (-12345.678)::DECIMAL(18, 3) AS dec, 42::DECIMAL(10, 0) AS dec0,
+        TIME '12:34:56.789' AS t`.execute(db)
+    ).rows,
+    [
+      {
+        big: 9007199254740993n,
+        huge: 170141183460469231731687303715884105727n,
+        dec: -12345.678,
+        dec0: 42n,
+        t: '12:34:56.789',
+      },
+    ],
+  )
+  await sql`CREATE TABLE counters (n BIGINT)`.execute(db)
+  await db.insertInto('counters').values({ n: 9007199254740993n }).execute()
+  check(
+    'a bigint parameter writes, filters and adds as an integer',
+    await db
+      .selectFrom('counters')
+      .select(sql`n + ${1n}`.as('next'))
+      .where('n', '=', 9007199254740993n)
+      .execute(),
+    [{ next: 9007199254740994n }],
+  )
+  check(
     'a struct field works in where',
     await db
       .selectFrom('typed')

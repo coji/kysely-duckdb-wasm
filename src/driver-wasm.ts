@@ -10,6 +10,53 @@ export interface DuckDbWasmDriverConfig {
   ) => Promise<void>
 }
 
+const containsBigint = (value: unknown): boolean =>
+  typeof value === 'bigint' ||
+  (typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).some(containsBigint))
+
+/**
+ * The query compiler writes a bigint into the SQL. One that reaches here came
+ * through CompiledQuery.raw or inside an array or object, and duckdb-wasm cannot send it
+ * as JSON.
+ */
+const assertNoBigintParameter = (parameters: readonly unknown[]): void => {
+  if (parameters.some(containsBigint)) {
+    throw new TypeError(
+      'A bigint parameter cannot be sent to DuckDB Wasm. Pass each bigint as its own value through the query builder or sql`` (for a list use datatypes.list() or sql.join()), or pass it to CompiledQuery.raw as a string.',
+    )
+  }
+}
+
+/**
+ * Arrow hands a DECIMAL as little-endian 32-bit words of a two's complement
+ * integer. Scale 0 (HUGEINT arrives as DECIMAL(38, 0)) stays exact as bigint.
+ */
+const decimalToJs = (words: Uint32Array, scale: number): bigint | number => {
+  let n = 0n
+  for (let i = words.length - 1; i >= 0; i--) {
+    n = (n << 32n) | BigInt(words[i])
+  }
+  const bits = BigInt(words.length * 32)
+  if (n >> (bits - 1n)) n -= 1n << bits
+  if (scale === 0) return n
+  const sign = n < 0n ? '-' : ''
+  const digits = (n < 0n ? -n : n).toString().padStart(scale + 1, '0')
+  return Number(`${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`)
+}
+
+/** DuckDB sends TIME as microseconds since midnight. */
+const timeToString = (micros: number): string => {
+  const pad = (n: number, width = 2) => String(n).padStart(width, '0')
+  const hours = Math.floor(micros / 3_600_000_000)
+  const minutes = Math.floor(micros / 60_000_000) % 60
+  const seconds = Math.floor(micros / 1_000_000) % 60
+  const fraction = micros % 1_000_000
+  const hms = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+  return fraction === 0 ? hms : `${hms}.${pad(fraction, 6).replace(/0+$/, '')}`
+}
+
 export class DuckDbWasmDriver implements Driver {
   readonly #config: DuckDbWasmDriverConfig
   #db?: duckdb.AsyncDuckDB
@@ -74,6 +121,7 @@ class DuckDBConnection implements DatabaseConnection {
 
   async executeQuery<O>(compiledQuery: CompiledQuery): Promise<QueryResult<O>> {
     const { sql, parameters } = compiledQuery
+    assertNoBigintParameter(parameters)
     const stmt = await this.#conn.prepare(sql)
     try {
       const result = await stmt.query(...parameters)
@@ -92,6 +140,7 @@ class DuckDBConnection implements DatabaseConnection {
     compiledQuery: CompiledQuery,
   ): AsyncIterableIterator<QueryResult<R>> {
     const { sql, parameters } = compiledQuery
+    assertNoBigintParameter(parameters)
     const stmt = await this.#conn.prepare(sql)
     let iter: AsyncIterable<any>
     try {
@@ -188,6 +237,12 @@ class DuckDBConnection implements DatabaseConnection {
 
     // Handle different DuckDB/Arrow data types based on both Arrow type and DuckDB metadata
     switch (type.typeId) {
+      case arrow.Type.Decimal:
+        return decimalToJs(value as Uint32Array, (type as arrow.Decimal).scale)
+
+      case arrow.Type.Time:
+        return timeToString(Number(value))
+
       case arrow.Type.Date:
       case arrow.Type.DateDay: {
         return this.toDateFromValue(value)
