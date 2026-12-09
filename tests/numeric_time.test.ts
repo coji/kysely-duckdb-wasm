@@ -155,3 +155,14 @@ test('a bigint outside HUGEINT throws instead of changing type', async () => {
     RangeError,
   )
 })
+
+test('a bigint that cannot be inlined fails with a clear error', async () => {
+  const kysely = await setupDb()
+
+  await expect(
+    kysely.executeQuery(CompiledQuery.raw('SELECT ? AS v', [5n])),
+  ).rejects.toThrow(/bigint parameter/)
+  await expect(sql`SELECT ${[1n, 2n]} AS v`.execute(kysely)).rejects.toThrow(
+    /bigint parameter/,
+  )
+})
