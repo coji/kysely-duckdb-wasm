@@ -89,6 +89,8 @@ test('BLOB helper accepts number[]', async () => {
 
   expect(results.length).toBe(1)
   expect(results[0].bl).toEqual(new Uint8Array([0xaa]))
+  const firstByte: number = results[0].bl[0]
+  expect(firstByte).toBe(0xaa)
 })
 
 test('BIT reads back as raw bytes and as a string through VARCHAR', async () => {
