@@ -76,6 +76,19 @@ export async function run({ createDb, check }) {
     new Date(Date.UTC(2024, 1, 29, 3, 34, 56, 789)),
   )
   check(
+    'a list of timestamps reads back as Dates',
+    (await sql`SELECT list_value(seen_at, seen_at) AS l FROM typed`.execute(db))
+      .rows,
+    [
+      {
+        l: [
+          new Date(Date.UTC(2024, 1, 29, 12, 34, 56, 789)),
+          new Date(Date.UTC(2024, 1, 29, 12, 34, 56, 789)),
+        ],
+      },
+    ],
+  )
+  check(
     'a struct field works in where',
     await db
       .selectFrom('typed')
