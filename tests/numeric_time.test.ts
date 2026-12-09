@@ -165,4 +165,11 @@ test('a bigint that cannot be inlined fails with a clear error', async () => {
   await expect(sql`SELECT ${[1n, 2n]} AS v`.execute(kysely)).rejects.toThrow(
     /bigint parameter/,
   )
+  await expect(sql`SELECT ${{ a: 1n }} AS v`.execute(kysely)).rejects.toThrow(
+    /bigint parameter/,
+  )
+  const listed = await sql<{
+    v: bigint[]
+  }>`SELECT [${sql.join([9007199254740993n, -2n])}] AS v`.execute(kysely)
+  expect(listed.rows).toEqual([{ v: [9007199254740993n, -2n] }])
 })

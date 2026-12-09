@@ -12,17 +12,19 @@ export interface DuckDbWasmDriverConfig {
 
 const containsBigint = (value: unknown): boolean =>
   typeof value === 'bigint' ||
-  (Array.isArray(value) && value.some(containsBigint))
+  (typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).some(containsBigint))
 
 /**
  * The query compiler writes a bigint into the SQL. One that reaches here came
- * through CompiledQuery.raw or inside an array, and duckdb-wasm cannot send it
+ * through CompiledQuery.raw or inside an array or object, and duckdb-wasm cannot send it
  * as JSON.
  */
 const assertNoBigintParameter = (parameters: readonly unknown[]): void => {
   if (parameters.some(containsBigint)) {
     throw new TypeError(
-      'A bigint parameter cannot be sent to DuckDB Wasm. Pass a bigint as a single value through the query builder or sql`` instead of CompiledQuery.raw or an array, or pass it as a string.',
+      'A bigint parameter cannot be sent to DuckDB Wasm. Pass each bigint as its own value through the query builder or sql`` (for a list use datatypes.list() or sql.join()), or pass it to CompiledQuery.raw as a string.',
     )
   }
 }
