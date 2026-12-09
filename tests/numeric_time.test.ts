@@ -63,3 +63,39 @@ test('integer, DECIMAL and TIME types match the values read back', () => {
   >()
   expectTypeOf<DuckDBWasmDataTypes['TIME']>().toEqualTypeOf<string>()
 })
+
+test('bigint parameters write and filter BIGINT and HUGEINT columns', async () => {
+  const kysely = await setupDb()
+  await kysely.executeQuery(
+    CompiledQuery.raw('CREATE TABLE big (b BIGINT, h HUGEINT);'),
+  )
+  const db = kysely.withTables<{
+    big: { b: DuckDBWasmDataTypes['BIGINT']; h: DuckDBWasmDataTypes['HUGEINT'] }
+  }>()
+
+  await db
+    .insertInto('big')
+    .values({
+      b: 9007199254740993n,
+      h: -170141183460469231731687303715884105727n,
+    })
+    .execute()
+  const rows = await db
+    .selectFrom('big')
+    .selectAll()
+    .where('b', '=', 9007199254740993n)
+    .execute()
+  expect(rows).toEqual([
+    { b: 9007199254740993n, h: -170141183460469231731687303715884105727n },
+  ])
+
+  const streamed = []
+  for await (const row of db
+    .selectFrom('big')
+    .select('b')
+    .where('h', '<', 0n)
+    .stream()) {
+    streamed.push(row)
+  }
+  expect(streamed).toEqual([{ b: 9007199254740993n }])
+})
