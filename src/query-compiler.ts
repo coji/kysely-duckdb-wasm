@@ -1,4 +1,9 @@
-import { DefaultQueryCompiler, type OrActionNode, type TableNode } from 'kysely'
+import {
+  DefaultQueryCompiler,
+  type InsertQueryNode,
+  OrActionNode,
+  type TableNode,
+} from 'kysely'
 
 const ID_WRAP_REGEX = /"/g
 
@@ -57,16 +62,25 @@ export class DuckDbQueryCompiler extends DefaultQueryCompiler {
     super()
     this.#configs = configs
   }
-  /**
-   * duckdb-wasm sends parameters as JSON, which cannot hold a bigint, so a
-   * bigint is written into the SQL. CAST(... AS type) keeps it one typed
-   * operand: a bare `-5` after `n-` would start a `--` comment.
-   */
   /** DuckDB writes INSERT OR IGNORE and INSERT OR REPLACE, as SQLite does. */
   protected override visitOrAction(node: OrActionNode): void {
     this.append(`or ${node.action}`)
   }
 
+  /** MySQL's REPLACE INTO is INSERT OR REPLACE in DuckDB. */
+  protected override visitInsertQuery(node: InsertQueryNode): void {
+    super.visitInsertQuery(
+      node.replace
+        ? { ...node, replace: false, orAction: OrActionNode.create('replace') }
+        : node,
+    )
+  }
+
+  /**
+   * duckdb-wasm sends parameters as JSON, which cannot hold a bigint, so a
+   * bigint is written into the SQL. CAST(... AS type) keeps it one typed
+   * operand: a bare `-5` after `n-` would start a `--` comment.
+   */
   protected override appendValue(value: unknown): void {
     if (typeof value === 'bigint') {
       this.append(`CAST(${value} AS ${integerTypeFor(value)})`)
