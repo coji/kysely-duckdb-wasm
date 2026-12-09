@@ -1,7 +1,6 @@
 import * as duckdb from '@duckdb/duckdb-wasm'
 import { expect, test } from 'vitest'
-import { DuckDbDialect } from '../src'
-import { KyselyDuckDbExtension } from '../src/extension'
+import { DuckDbDialect, KyselyDuckDbExtension } from '../src'
 
 interface DB {
   src: { a: number; b: number }
@@ -66,4 +65,46 @@ test('createTablesAsSelect rejects invalid table name', async () => {
       'bad-name': ext.selectFrom('src').select(['a']),
     } as any)
   }).rejects.toThrow(/Invalid table name/)
+})
+
+test('createTablesAsSelect creates nothing when any name is invalid', async () => {
+  const ext = await setupExtensionDb()
+
+  await ext.executeQuery({
+    sql: 'CREATE TABLE src(a INT, b INT);',
+    parameters: [],
+  } as any)
+
+  await expect(
+    ext.createTablesAsSelect({
+      good: ext.selectFrom('src').select(['a']),
+      'bad-name': ext.selectFrom('src').select(['a']),
+    } as any),
+  ).rejects.toThrow(/Invalid table name/)
+
+  const tables = (await ext.introspection.getTables()).map((t) => t.name)
+  expect(tables).toEqual(['src'])
+})
+
+test('createTablesAsSelect can be chained', async () => {
+  const ext = await setupExtensionDb()
+
+  await ext.executeQuery({
+    sql: 'CREATE TABLE src(a INT, b INT);',
+    parameters: [],
+  } as any)
+  await ext.executeQuery({
+    sql: 'INSERT INTO src VALUES (1, 2);',
+    parameters: [],
+  } as any)
+
+  const first = await ext.createTablesAsSelect({
+    t1: ext.selectFrom('src').select(['a']),
+  })
+  const second = await first.createTablesAsSelect({
+    t2: first.selectFrom('t1').select(['a']),
+  })
+  expect(await second.selectFrom('t2').selectAll().execute()).toEqual([
+    { a: 1 },
+  ])
 })

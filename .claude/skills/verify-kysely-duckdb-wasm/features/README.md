@@ -30,3 +30,4 @@ Each feature file starts with an H1 title and one paragraph on the user-visible 
 - [CRUD and transactions](./crud.md) covers schema creation, insert with returning, update, delete, and transaction commit and rollback.
 - [DuckDB datatypes](./datatypes.md) covers the `datatypes` helpers for lists, structs, maps, blobs, bits, dates and timestamps, and how each reads back.
 - [Introspection](./introspection.md) covers `db.introspection` listing schemas, tables, columns, nullability and views.
+- [Create tables from queries](./ctas.md) covers `KyselyDuckDbExtension.createTablesAsSelect`, snapshot semantics and name validation.

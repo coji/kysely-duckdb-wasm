@@ -1,6 +1,6 @@
 ---
 name: verify-kysely-duckdb-wasm
-description: Prove a change to @coji/kysely-duckdb-wasm works the way a library user sees it. Packs the package, installs the tarball into a fresh Vite app that boots DuckDB Wasm as the README shows, and drives each user-facing feature (tableMappings, CRUD and transactions, datatypes helpers, introspection) in headless Chromium, keeping a JSON result, screenshot and console log per feature. Use after changing src/, bumping kysely or duckdb-wasm, or before a release, when unit tests alone do not show the published build works.
+description: Prove a change to @coji/kysely-duckdb-wasm works the way a library user sees it. Packs the package, installs the tarball into a fresh Vite app that boots DuckDB Wasm as the README shows, and drives each user-facing feature (tableMappings, CRUD and transactions, datatypes helpers, introspection, createTablesAsSelect) in headless Chromium, keeping a JSON result, screenshot and console log per feature. Use after changing src/, bumping kysely or duckdb-wasm, or before a release, when unit tests alone do not show the published build works.
 ---
 
 # Verify kysely-duckdb-wasm
@@ -47,7 +47,7 @@ Run doctor first whenever a drive fails in a way that looks like the environment
 ## Drive
 
 ```bash
-$H drive --run-id "$RUN" table-mappings crud datatypes introspection
+$H drive --run-id "$RUN" table-mappings crud datatypes introspection ctas
 ```
 
 Each feature opens `http://127.0.0.1:<port>/?feature=<id>` in a fresh headless Chromium page. The page boots its own DuckDB instance, runs the feature's user journey through the public API, and records every observation as a check that holds the actual value and the expected value. The driver waits for `#result[data-status]` (`pass` or `fail`), up to 60 seconds. It exits non-zero if any feature fails.
@@ -81,5 +81,5 @@ Cleanup stops the Vite process group this run started (by the PID in its `state.
 
 ```bash
 H=.claude/skills/verify-kysely-duckdb-wasm/harness/verify.mjs
-RUN=$($H launch) && $H doctor --run-id "$RUN" && $H drive --run-id "$RUN" table-mappings crud datatypes introspection; $H cleanup --run-id "$RUN"
+RUN=$($H launch) && $H doctor --run-id "$RUN" && $H drive --run-id "$RUN" table-mappings crud datatypes introspection ctas; $H cleanup --run-id "$RUN"
 ```

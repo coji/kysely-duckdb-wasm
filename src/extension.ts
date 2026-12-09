@@ -1,6 +1,8 @@
 import type { SelectQueryBuilder, Simplify } from 'kysely'
 import { Kysely, sql } from 'kysely'
 
+const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
+
 type CompiledQuerySchema<T> =
   T extends SelectQueryBuilder<any, any, infer O> ? Simplify<O> : never
 
@@ -11,7 +13,8 @@ type CompiledQuerySchema<T> =
 export class KyselyDuckDbExtension<DB> extends Kysely<DB> {
   /**
    * @param tables selectQueries for CTAS.
-   * @returns Kysely instance with CTAS tables.
+   * @returns This instance, typed with the new tables.
+   * @throws If any name does not match `^[A-Za-z_][A-Za-z0-9_]*$`. No table is created then.
    * @example
    * ```ts
    * const db = new KyselyDuckDbExtension<{
@@ -32,22 +35,24 @@ export class KyselyDuckDbExtension<DB> extends Kysely<DB> {
     T extends Record<string, SelectQueryBuilder<DB, keyof DB, unknown>>,
   >(
     tables: T,
-  ): Promise<Kysely<DB & { [K in keyof T]: CompiledQuerySchema<T[K]> }>> {
-    const tableNames = Object.keys(tables) as (keyof T)[]
+  ): Promise<
+    KyselyDuckDbExtension<DB & { [K in keyof T]: CompiledQuerySchema<T[K]> }>
+  > {
+    const names = Object.keys(tables)
+    const invalid = names.find((name) => !IDENTIFIER_RE.test(name))
+    if (invalid !== undefined) {
+      throw new Error(
+        `Invalid table name: ${invalid}. Names must match ${IDENTIFIER_RE.source}`,
+      )
+    }
 
-    for (const tableName of tableNames) {
-      const name = String(tableName)
-      const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
-      if (!IDENTIFIER_RE.test(name)) {
-        throw new Error(
-          `Invalid table name: ${name}. Names must match ${IDENTIFIER_RE.source}`,
-        )
-      }
-
-      const ctas = sql`CREATE TABLE ${sql.id(name)} AS (${tables[tableName]})`
+    for (const name of names) {
+      const ctas = sql`CREATE TABLE ${sql.id(name)} AS (${tables[name]})`
       await this.executeQuery(ctas.compile(this))
     }
 
-    return this as Kysely<DB & { [K in keyof T]: CompiledQuerySchema<T[K]> }>
+    return this as KyselyDuckDbExtension<
+      DB & { [K in keyof T]: CompiledQuerySchema<T[K]> }
+    >
   }
 }
