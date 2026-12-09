@@ -131,3 +131,15 @@ await kysely
   }])
   .execute();
 ```
+
+A UNION value reads back as the member's own value, converted like a column of that type. TIMETZ reads back as a string such as `'12:34:56.789'`.
+
+### Known Limitations
+
+Some values cannot be read back exactly. Select them with `::VARCHAR` to get DuckDB's own text.
+
+- DECIMAL with a scale reads back as a `number`, which keeps about 15 significant digits.
+- UHUGEINT and VARINT read back as raw bytes (`Uint8Array`), because DuckDB sends them to Arrow as binary.
+- TIMETZ loses its UTC offset: `TIMETZ '12:34:56+03'` reads back as `'12:34:56'`.
+- INTERVAL `micros` is a `number`, exact up to 2^53 microseconds (about 285 years). DuckDB itself overflows the time part of an INTERVAL past about 292 years when it sends the value.
+- A raw SQL query (`` sql`...` `` or `CompiledQuery.raw`) whose result is one row of one integer column named `Count` reads as a DML result: `rows` is empty and the value is in `numAffectedRows`. DuckDB answers INSERT, UPDATE and DELETE in that shape, and raw SQL does not say which statement it is. Queries built with Kysely do not have this problem.
