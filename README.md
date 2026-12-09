@@ -99,7 +99,7 @@ export interface Database {
     timestamptz1: DuckDBWasmDataTypes["TIMESTAMPTZ"];
     interval1: DuckDBWasmDataTypes["INTERVAL"];
     bigint1: DuckDBWasmDataTypes["BIGINT"]; // bigint. HUGEINT and UBIGINT are bigint too.
-    decimal1: DuckDBWasmDataTypes["DECIMAL"]; // number, or bigint when the scale is 0
+    decimal1: DuckDBWasmDataTypes["DECIMAL"]; // number, or bigint when the scale is 0. A number keeps about 15 significant digits, so read wider values with ::VARCHAR
     time1: DuckDBWasmDataTypes["TIME"]; // string such as '12:34:56.789'
   };
 }
