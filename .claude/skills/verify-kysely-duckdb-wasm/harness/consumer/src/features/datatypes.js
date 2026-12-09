@@ -36,7 +36,9 @@ export async function run({ createDb, check }) {
     .executeTakeFirstOrThrow()
   check('list() reads back as an array', row.tags, ['a', 'b'])
   check('struct() reads back as an object', row.pos, { x: 1, y: 'p' })
-  check('map() reads back as a key=value string', row.attrs, '{k=v}')
+  check('map() reads back as key and value entries', row.attrs, [
+    { key: 'k', value: 'v' },
+  ])
   check(
     'blob() keeps leading zero bytes',
     row.payload,

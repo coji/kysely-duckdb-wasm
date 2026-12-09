@@ -6,7 +6,7 @@ The package exports `datatypes` helpers that build DuckDB literals Kysely has no
 
 - `dt-list` writes `list([...])` and reads back an array, and a list of timestamps reads back as `Date`s.
 - `dt-struct` writes `struct({...})` and reads back an object, and a struct field works in `where`.
-- `dt-map` writes `map([[k, v]])` and reads back a `{k=v}` string.
+- `dt-map` writes `map([[k, v]])` and reads back `[{ key, value }]` entries.
 - `dt-blob` writes `blob([...])` and reads back a `Uint8Array`, leading zero bytes kept.
 - `dt-bit` writes `bit('0101')`, reads back DuckDB's BIT bytes, and reads `'0101'` through `::VARCHAR`.
 - `dt-blob-not-bit` reads a blob whose bytes contain `010101` back as bytes.
@@ -36,7 +36,7 @@ Preconditions:
 
 - BIT and BLOB reach the driver as the same Arrow Binary type with no metadata, so both read back as `Uint8Array`. A BIT value is DuckDB's encoding, one byte holding the padding bit count, then the bits with the padding filled with 1. Select `col::VARCHAR` to read a bit string.
 - `at` is a reserved word in DuckDB. A column named `at` fails with a parser error, so the journey uses `seen_at`.
-- `map()` reads back as a string such as `{k=v}`, not as a `Map`. That matches `DuckDBWasmDataTypes['MAP']`.
+- A MAP reads back as an array of `{ key, value }` entries in DuckDB's order, not as a JS `Map`, so keys of any type survive and the value is JSON-safe. `DuckDBWasmMap<K, V>` types it.
 - Timestamps keep milliseconds only. Microseconds are truncated on read.
 - HUGEINT reaches the driver as DECIMAL(38, 0), so any DECIMAL with scale 0 also reads back as `bigint`.
 - UHUGEINT reaches the driver as Arrow Binary, the same as BLOB, so it reads back as 16 raw bytes. Cast it with `::VARCHAR`.

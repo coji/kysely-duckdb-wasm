@@ -222,21 +222,20 @@ class DuckDBConnection implements DatabaseConnection {
 
     const type = field.type
 
-    // Handle Map type first with explicit check
-    if (type.typeId === 17 || type.typeId === arrow.Type.Map) {
-      // DuckDB maps: use the original object structure instead of toArray()
-      if (value && typeof value === 'object') {
-        // The value object already contains the key-value pairs
-        const entries = Object.entries(value)
-        if (entries.length > 0) {
-          const pairs = entries.map(([key, val]) => `${key}=${val}`)
-          return `{${pairs.join(', ')}}`
-        }
-      }
-    }
-
     // Handle different DuckDB/Arrow data types based on both Arrow type and DuckDB metadata
     switch (type.typeId) {
+      case arrow.Type.Map: {
+        const [keyField, valueField] = (type as arrow.Map_).children[0].type
+          .children
+        return Array.from(
+          value as Iterable<[unknown, unknown]>,
+          ([key, entryValue]) => ({
+            key: this.convertArrowValue(key, keyField),
+            value: this.convertArrowValue(entryValue, valueField),
+          }),
+        )
+      }
+
       case arrow.Type.Decimal:
         return decimalToJs(value as Uint32Array, (type as arrow.Decimal).scale)
 

@@ -75,7 +75,10 @@ of these using [raw SQL](https://kysely.dev/docs/recipes/raw-sql) feature.
 This package includes some shallow helper for these types.
 
 ```ts
-import type { DuckDBWasmDataTypes } from '@coji/kysely-duckdb-wasm'
+import type {
+  DuckDBWasmDataTypes,
+  DuckDBWasmMap,
+} from '@coji/kysely-duckdb-wasm'
 import { datatypes } from '@coji/kysely-duckdb-wasm'
 
 // DuckDBWasmDataTypes: type mappings for table schema
@@ -83,7 +86,7 @@ export interface Database {
   t1: {
     int_list: number[];
     string_list: string[];
-    map1: DuckDBWasmDataTypes["MAP"]; // `map` is alias of string now. The returned value from duckdb is like '{a=1,b=2}'
+    map1: DuckDBWasmMap<number, number>; // entries such as [{ key: 1, value: 2 }]
     struct1: {
       x: number;
       y: string;
