@@ -48,6 +48,10 @@ The configuration object of `DuckDbDialect` can contain the following properties
 ```ts
 import { DuckDbDialect, KyselyDuckDbExtension } from '@coji/kysely-duckdb-wasm'
 
+interface Database {
+  person: { id: number; first_name: string; age: number }
+}
+
 const db = new KyselyDuckDbExtension<Database>({ dialect: duckdbDialect })
 const db2 = await db.createTablesAsSelect({
   adults: db
@@ -58,7 +62,7 @@ const db2 = await db.createTablesAsSelect({
 const adults = await db2.selectFrom('adults').selectAll().execute()
 ```
 
-Table names must match `^[A-Za-z_][A-Za-z0-9_]*$`. Other names throw before any SQL runs.
+Table names must match `^[A-Za-z_][A-Za-z0-9_]*$`. If any name does not, it throws before any table is created. The returned instance has `createTablesAsSelect` too, so calls can be chained.
 
 ### DuckDB DataTypes Supports (Experimental Feature)
 

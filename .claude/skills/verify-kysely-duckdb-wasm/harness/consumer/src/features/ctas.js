@@ -51,6 +51,7 @@ export async function run({ duck, check }) {
   let error = null
   try {
     await db.createTablesAsSelect({
+      later: db.selectFrom('person').select('id'),
       'bad-name': db.selectFrom('person').select('id'),
     })
   } catch (e) {
@@ -62,9 +63,9 @@ export async function run({ duck, check }) {
     true,
   )
   const tables = (await db.introspection.getTables()).map((t) => t.name).sort()
-  check('an invalid table name creates nothing', tables, [
-    'adults',
-    'names',
-    'person',
-  ])
+  check(
+    'an invalid name creates no table, even a valid one before it',
+    tables,
+    ['adults', 'names', 'person'],
+  )
 }
