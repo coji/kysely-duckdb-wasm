@@ -26,12 +26,16 @@ export function readIntervalColumn(
   const field = result.schema.fields[columnIndex]
   if (!holdsInterval(field.type)) return undefined
   const batches = 'batches' in result ? result.batches : [result]
+  // apache-arrow 17 gives a 0-row batch's nested Data no children, and it
+  // has no cells to read anyway.
   return batches.flatMap((batch) =>
-    readCells(
-      cellReader(batch.getChildAt(columnIndex)!, field, convert),
-      0,
-      batch.numRows,
-    ),
+    batch.numRows === 0
+      ? []
+      : readCells(
+          cellReader(batch.getChildAt(columnIndex)!, field, convert),
+          0,
+          batch.numRows,
+        ),
   )
 }
 
