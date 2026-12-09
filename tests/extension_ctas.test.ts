@@ -1,7 +1,6 @@
 import * as duckdb from '@duckdb/duckdb-wasm'
 import { expect, test } from 'vitest'
-import { DuckDbDialect } from '../src'
-import { KyselyDuckDbExtension } from '../src/extension'
+import { DuckDbDialect, KyselyDuckDbExtension } from '../src'
 
 interface DB {
   src: { a: number; b: number }
