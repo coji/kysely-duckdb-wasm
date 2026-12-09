@@ -91,3 +91,28 @@ test('a replace without a column list throws instead of losing updates', async (
       .sql,
   ).toContain('on conflict do update set')
 })
+
+test('a multi-row replace sets a column one row leaves out to its default', async () => {
+  const kysely = await setupDb()
+  await kysely.executeQuery(
+    CompiledQuery.raw(
+      "CREATE TABLE kv (k INTEGER PRIMARY KEY, v VARCHAR, w VARCHAR DEFAULT 'DEF')",
+    ),
+  )
+  const db = kysely.withTables<{
+    kv: { k: number; v: string; w: string | null }
+  }>()
+  await db.insertInto('kv').values({ k: 1, v: 'a', w: 'x' }).execute()
+
+  await db
+    .replaceInto('kv')
+    .values([
+      { k: 1, v: 'b' },
+      { k: 2, v: 'c', w: 'z' },
+    ])
+    .execute()
+  expect(await db.selectFrom('kv').selectAll().orderBy('k').execute()).toEqual([
+    { k: 1, v: 'b', w: 'DEF' },
+    { k: 2, v: 'c', w: 'z' },
+  ])
+})
